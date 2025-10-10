@@ -4,67 +4,225 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>food_expiry_system</title>
-    <style>
-        body { font-family: sans-serif; margin: 20px; }
-        .section { margin-bottom: 20px; padding: 15px; border: 1px solid #ccc; border-radius: 5px; }
-        h2 { margin-top: 0; }
-        label { display: inline-block; width: 80px; margin-bottom: 5px; }
-        input[type="text"], input[type="email"], input[type="number"] { margin-bottom: 10px; padding: 5px; width: 200px; }
-        button { padding: 8px 15px; margin-right: 10px; cursor: pointer; }
-        pre { background-color: #f4f4f4; padding: 10px; border: 1px solid #ddd; border-radius: 4px; white-space: pre-wrap; word-wrap: break-word; }
-    </style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-    <h1>User API Test</h1>
+<div class="container">
+        <h1 class="my-4 text-center">食品效期管理系統</h1>
 
-    <!-- Get All Users -->
-    <div class="section">
-        <h2>Get All Users (GET /users)</h2>
-        <button onclick="getUsers()">Get Users</button>
-        <pre id="get-users-result"></pre>
+        <!-- 圖片上傳區塊 -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h2 class="card-title mb-0">上傳食品圖片</h2>
+            </div>
+            <div class="card-body">
+                <div id="uploadArea" class="upload-area text-center p-4 border rounded mb-3">
+                    <i class="bi bi-cloud-arrow-up-fill"></i>
+                    <p class="mb-0">拖曳圖片到此處或點擊上傳</p>
+                    <input type="file" id="fileInput" multiple accept="image/*" style="display: none;">
+                </div>
+                <div id="previewContainer" class="preview-container mb-3" style="display: none;"></div>
+                <div class="d-flex justify-content-end">
+                    <button id="clearImagesBtn" class="btn btn-outline-danger me-2" disabled>清除所有圖片</button>
+                    <button id="recognizeBtn" class="btn btn-success" disabled>識別食品</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 識別結果區塊 -->
+        <div id="recognitionResults" class="card mb-4" style="display: none;">
+            <div class="card-header bg-info text-white">
+                <h2 class="card-title mb-0">識別結果</h2>
+            </div>
+            <div class="card-body" id="resultsContainer">
+                <!-- 識別結果將動態載入到這裡 -->
+            </div>
+        </div>
+
+        <!-- 食品資料表單 -->
+        <div class="card mb-4">
+            <div class="card-header bg-success text-white">
+                <h2 class="card-title mb-0">食品資料</h2>
+            </div>
+            <div class="card-body">
+                <form id="foodForm">
+                    <input type="hidden" id="foodId">
+                    <input type="hidden" id="imagePath">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">品名 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="category" class="form-label">類別</label>
+                        <select class="form-select" id="category">
+                            <option value="其他">其他</option>
+                            <option value="飲料">飲料</option>
+                            <option value="罐頭">罐頭</option>
+                            <option value="零食">零食</option>
+                            <option value="乳製品">乳製品</option>
+                            <option value="肉類">肉類</option>
+                            <option value="蔬菜">蔬菜</option>
+                            <option value="水果">水果</option>
+                            <option value="烘焙">烘焙</option>
+                            <option value="調味料">調味料</option>
+                            <option value="冷凍食品">冷凍食品</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="expiryDate" class="form-label">到期日 <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control" id="expiryDate" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="barcode" class="form-label">條碼</label>
+                        <input type="text" class="form-control" id="barcode">
+                    </div>
+                    <div class="mb-3">
+                        <label for="quantity" class="form-label">數量</label>
+                        <input type="number" class="form-control" id="quantity" value="1" min="0">
+                    </div>
+                    <div class="mb-3">
+                        <label for="unit" class="form-label">單位</label>
+                        <input type="text" class="form-control" id="unit" value="個">
+                    </div>
+                    <div class="mb-3">
+                        <label for="batchNumber" class="form-label">批號</label>
+                        <input type="text" class="form-control" id="batchNumber">
+                    </div>
+                    <div class="mb-3">
+                        <label for="notes" class="form-label">備註</label>
+                        <textarea class="form-control" id="notes" rows="3"></textarea>
+                    </div>
+                    <div class="d-flex justify-content-end">
+                        <button type="button" id="clearFormBtn" class="btn btn-secondary me-2">清除表單</button>
+                        <button type="submit" class="btn btn-primary">保存食品</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 儀表板區塊 -->
+        <div class="card mb-4">
+            <div class="card-header bg-warning text-white">
+                <h2 class="card-title mb-0">儀表板</h2>
+            </div>
+            <div class="card-body" id="dashboardContainer">
+                <div class="row text-center">
+                    <div class="col-md-4">
+                        <div class="p-3 border rounded mb-3">
+                            <h5>總食品數量</h5>
+                            <p class="fs-3" id="totalFoodCount">0</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 border rounded mb-3">
+                            <h5>即將到期 (30天內)</h5>
+                            <p class="fs-3" id="expiring-count">0</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 border rounded mb-3">
+                            <h5>已過期</h5>
+                            <p class="fs-3" id="expiredFoodCount">0</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-12">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 即將到期食品列表 -->
+        <div class="card mb-4">
+            <div class="card-header bg-danger text-white">
+                <h2 class="card-title mb-0">即將到期食品</h2>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-end mb-3">
+                    <button id="refreshExpiringBtn" class="btn btn-outline-primary">重新整理</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>品名</th>
+                                <th>類別</th>
+                                <th>數量</th>
+                                <th>到期日</th>
+                                <th>批號</th>
+                                <th>備註</th>
+                                <th>剩餘天數</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expiringFoodList">
+                            <tr>
+                                <td colspan="8" class="text-center" id="expiringEmptyMessage">載入中...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 所有食品列表 -->
+        <div class="card mb-4">
+            <div class="card-header bg-secondary text-white">
+                <h2 class="card-title mb-0">所有食品</h2>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="form-group">
+                        <label for="categoryFilter">篩選類別:</label>
+                        <select class="form-select" id="categoryFilter">
+                            <option value="all">所有類別</option>
+                        </select>
+                    </div>
+                    <button id="refreshAllBtn" class="btn btn-outline-primary">重新整理</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>品名</th>
+                                <th>類別</th>
+                                <th>數量</th>
+                                <th>到期日</th>
+                                <th>批號</th>
+                                <th>備註</th>
+                                <th>剩餘天數</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="allFoodList">
+                            <tr>
+                                <td colspan="8" class="text-center" id="allEmptyMessage">載入中...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 載入中疊層 -->
+        <div id="loadingOverlay" class="loading-overlay">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p id="loadingMessage" class="mt-3 text-white">載入中...</p>
+        </div>
     </div>
 
-    <!-- Create User -->
-    <div class="section">
-        <h2>Create User (POST /users)</h2>
-        <label for="create-username">Username:</label>
-        <input type="text" id="create-username" name="username"><br>
-        <label for="create-email">Email:</label>
-        <input type="email" id="create-email" name="email"><br>
-        <button onclick="createUser()">Create User</button>
-        <pre id="create-user-result"></pre>
-    </div>
-
-    <!-- Get Single User -->
-    <div class="section">
-        <h2>Get Single User (GET /users/&lt;id&gt;)</h2>
-        <label for="get-user-id">User ID:</label>
-        <input type="number" id="get-user-id" name="user_id"><br>
-        <button onclick="getUser()">Get User</button>
-        <pre id="get-user-result"></pre>
-    </div>
-
-    <!-- Update User -->
-    <div class="section">
-        <h2>Update User (PUT /users/&lt;id&gt;)</h2>
-        <label for="update-user-id">User ID:</label>
-        <input type="number" id="update-user-id" name="user_id"><br>
-        <label for="update-username">New Username:</label>
-        <input type="text" id="update-username" name="username"><br>
-        <label for="update-email">New Email:</label>
-        <input type="email" id="update-email" name="email"><br>
-        <button onclick="updateUser()">Update User</button>
-        <pre id="update-user-result"></pre>
-    </div>
-
-    <!-- Delete User -->
-    <div class="section">
-        <h2>Delete User (DELETE /users/&lt;id&gt;)</h2>
-        <label for="delete-user-id">User ID:</label>
-        <input type="number" id="delete-user-id" name="user_id"><br>
-        <button onclick="deleteUser()">Delete User</button>
-        <pre id="delete-user-result"></pre>
-    </div>
+    <!-- Bootstrap JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom JS -->
+    <script src="/static/js/main.js"></script>
 
     <script>
         const API_BASE_URL = '/api/users';

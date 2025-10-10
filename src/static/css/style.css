@@ -1,68 +1,95 @@
-/* 食品效期辨識與管理系統 - 樣式表 */
-
-:root {
-    --primary-color: #4CAF50;
-    --secondary-color: #2196F3;
-    --warning-color: #FFC107;
-    --danger-color: #F44336;
-    --success-color: #8BC34A;
-    --light-color: #f8f9fa;
-    --dark-color: #343a40;
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f0f2f5;
+    color: #333;
 }
 
-body {
-    text-size-adjust: 100%;
-    -webkit-text-size-adjust: 100%;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    line-height: 1.5;
-    color: #333;
-    background-color: #f8f9fa;
-    padding: 20px 0;
+.container {
+    max-width: 960px;
+    margin-top: 30px;
+    margin-bottom: 30px;
 }
 
 .card {
+    border: none;
     border-radius: 10px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-    margin-bottom: 20px;
-    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 .card-header {
-    background-color: #fff;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
     padding: 15px 20px;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.card-header.bg-primary {
+    background-color: #007bff !important;
+}
+
+.card-header.bg-info {
+    background-color: #17a2b8 !important;
+}
+
+.card-header.bg-success {
+    background-color: #28a745 !important;
+}
+
+.card-header.bg-warning {
+    background-color: #ffc107 !important;
+    color: #333 !important; /* Make text readable on warning background */
+}
+
+.card-header.bg-danger {
+    background-color: #dc3545 !important;
+}
+
+.card-header.bg-secondary {
+    background-color: #6c757d !important;
 }
 
 .upload-area {
-    text-align: match-parent;
-    text-align: -webkit-match-parent;
-    text-align: inherit;
-    border: 2px dashed #dee2e6;
-    border-radius: 8px;
-    padding: 2rem;
-    background-color: #fff;
+    border: 2px dashed #007bff;
+    background-color: #e9f5ff;
+    padding: 40px;
     cursor: pointer;
     transition: all 0.3s ease;
+    border-radius: 8px;
 }
 
-.upload-area:hover, .upload-area.highlight {
-    background-color: rgba(76, 175, 80, 0.1);
+.upload-area:hover {
+    background-color: #d0eaff;
+    border-color: #0056b3;
+}
+
+.upload-area.highlight {
+    background-color: #d0eaff;
+    border-color: #0056b3;
+}
+
+.upload-area i {
+    font-size: 3rem;
+    color: #007bff;
+    margin-bottom: 10px;
 }
 
 .preview-container {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 15px;
+    gap: 15px;
+    margin-top: 20px;
+    justify-content: center;
 }
 
 .preview-item {
     position: relative;
-    width: 100px;
-    height: 100px;
+    width: 120px;
+    height: 120px;
+    border: 1px solid #ddd;
     border-radius: 8px;
     overflow: hidden;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 .preview-item img {
@@ -71,200 +98,114 @@ body {
     object-fit: cover;
 }
 
-.delete-btn {
+.preview-item .delete-btn {
     position: absolute;
     top: 5px;
     right: 5px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background-color: rgba(244, 67, 54, 0.8);
+    background-color: rgba(220, 53, 69, 0.8);
     color: white;
     border: none;
+    border-radius: 50%;
+    width: 25px;
+    height: 25px;
     display: flex;
     align-items: center;
     justify-content: center;
+    font-size: 0.9rem;
     cursor: pointer;
-    font-size: 12px;
-    padding: 0;
+    transition: background-color 0.2s;
 }
 
-.delete-btn:hover {
-    background-color: rgba(244, 67, 54, 1);
+.preview-item .delete-btn:hover {
+    background-color: #dc3545;
 }
 
-.recognition-result {
-    border-left: 4px solid var(--primary-color);
+.recognition-result .card-body {
+    display: flex;
+    align-items: center;
 }
 
-.food-table th {
-    background-color: #f8f9fa;
+.recognition-result img {
+    max-width: 150px;
+    height: auto;
+    margin-right: 20px;
 }
 
-.status-expired {
-    background-color: rgba(244, 67, 54, 0.05);
+.recognition-result .btn {
+    margin-top: 10px;
 }
 
-.status-today {
-    background-color: rgba(255, 193, 7, 0.05);
+.loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.6);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: white;
+    z-index: 1050;
+    display: none; /* Hidden by default */
 }
 
-.status-soon {
-    background-color: rgba(255, 152, 0, 0.05);
+.loading-overlay .spinner-border {
+    width: 3rem;
+    height: 3rem;
 }
 
-.status-badge {
-    display: inline-block;
-    padding: 5px 10px;
-    border-radius: 20px;
-    font-size: 0.85rem;
+.loading-overlay p {
+    margin-top: 15px;
+    font-size: 1.2rem;
+}
+
+.table-responsive {
+    margin-top: 20px;
+}
+
+.table th, .table td {
+    vertical-align: middle;
+}
+
+.table .btn-sm {
+    padding: .25rem .5rem;
+    font-size: .875rem;
+    line-height: 1.5;
+    border-radius: .2rem;
+}
+
+/* Badges for remaining days */
+.badge {
+    font-size: 0.85em;
+    padding: 0.4em 0.6em;
+    border-radius: .25rem;
+}
+
+/* Chart styling */
+#categoryChart {
+    max-height: 300px; /* Limit chart height */
+    width: 100% !important;
+    height: auto !important;
+}
+
+/* Form adjustments */
+.form-label {
     font-weight: 500;
 }
 
-.status-badge-expired {
-    background-color: rgba(244, 67, 54, 0.1);
-    color: #d32f2f;
-}
-
-.status-badge-today {
-    background-color: rgba(255, 193, 7, 0.1);
-    color: #ff8f00;
-}
-
-.status-badge-soon {
-    background-color: rgba(255, 152, 0, 0.1);
-    color: #ef6c00;
-}
-
-.status-badge-normal {
-    background-color: rgba(76, 175, 80, 0.1);
-    color: #2e7d32;
-}
-
-.spinner-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.5);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 9999;
-}
-
-.spinner-container {
-    background-color: white;
-    padding: 30px;
-    border-radius: 10px;
-    text-align: center;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
-    text-align: match-parent; /* Standard property for better Safari 15.4+ support - moved to front */
-    text-align: -webkit-match-parent; /* Fallback for older WebKit browsers */
-    text-align: inherit; /* General fallback */
-}
-
-.preview-zoom {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.9);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    z-index: 9999;
-}
-
-.preview-zoom-close {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    color: white;
-    font-size: 30px;
-    cursor: pointer;
-}
-
-.preview-zoom img {
-    max-width: 90%;
-    max-height: 90%;
-    object-fit: contain;
-}
-
-/* 儀表板樣式 */
-.dashboard-card {
-    border-radius: 15px;
-    padding: 10px;
-    text-align: center;
-    transition: all 0.3s ease;
-}
-
-.dashboard-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
-}
-
-.total-card {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-}
-
-.expiring-card {
-    background: linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%);
-    color: #333;
-}
-
-.expired-card {
-    background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
-    color: #333;
-}
-
-.dashboard-card h1 {
-    font-size: 3rem;
-    font-weight: bold;
-    margin-bottom: 0;
-}
-
-.dashboard-card h5 {
-    font-size: 1.2rem;
-    opacity: 0.8;
-}
-
-/* 響應式調整 */
+/* Responsive adjustments */
 @media (max-width: 768px) {
-    .dashboard-card {
+    .recognition-result .card-body {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .recognition-result img {
+        margin-right: 0;
         margin-bottom: 15px;
     }
-    
-    .dashboard-card h1 {
-        font-size: 2.5rem;
-    }
 }
 
-/* 圖表容器高度 */
-.chart-container-height {
-    height: 300px;
-    position: relative;
-}
 
-/* 隱藏元素 */
-.hidden-element {
-    display: none !important;
-}
-
-/* 錯誤訊息 */
-.error-message {
-    color: #dc3545;
-    font-size: 0.875rem;
-    margin-top: 0.25rem;
-}
-
-/* 列印樣式 */
-@media print {
-    body {
-        print-color-adjust: exact;
-        -webkit-print-color-adjust: exact;
-    }
-}

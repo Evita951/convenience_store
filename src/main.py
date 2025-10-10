@@ -8,8 +8,10 @@ import logging
 from datetime import datetime
 from flask import Flask, render_template, send_from_directory, make_response, Response
 from flask_sqlalchemy import SQLAlchemy
+from flask_cors import CORS
 from src.models.food_item import db
 from src.routes.upload import upload_bp
+from src.routes.bluetooth_api import bluetooth_api
 
 # 設定日誌
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(name)s - %(funcName)s - %(lineno)d - %(message)s')
@@ -18,6 +20,9 @@ logger = logging.getLogger('food_expiry_system')
 # 創建Flask應用
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static'))
 
+# 啟用 CORS
+CORS(app)
+
 # 配置資料庫
 # 使用絕對路徑來確保資料庫路徑的明確性
 # 由於 main.py 在 src 目錄下，需要往上兩層才能到專案根目錄
@@ -25,6 +30,9 @@ project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 database_path = os.path.join(project_root, 'instance', 'food_expiry.db')
 app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{database_path}'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+# 設定 Gemini API Key
+app.config['GEMINI_API_KEY'] = os.environ.get('GEMINI_API_KEY', 'YOUR_GEMINI_API_KEY')
 
 # 確保 instance 目錄存在
 instance_dir = os.path.dirname(database_path)
@@ -41,6 +49,7 @@ with app.app_context():
 
 # 註冊藍圖
 app.register_blueprint(upload_bp)
+app.register_blueprint(bluetooth_api)
 
 # 主頁路由
 @app.route('/')
