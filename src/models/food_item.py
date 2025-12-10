@@ -23,6 +23,13 @@ class FoodItem(db.Model):
     quantity = db.Column(db.Float, default=1.0)
     # 新增單位欄位
     unit = db.Column(db.String(20), default='個')
+    # 超商庫存管理欄位
+    storage_location = db.Column(db.String(50), default='E1')  # 架位編號
+    storage_condition = db.Column(db.String(20), default='常溫')  # 儲存條件
+    inbound_date = db.Column(db.DateTime, default=datetime.now)  # 入庫時間
+    item_status = db.Column(db.String(20), default='在庫')  # 商品狀態
+    ai_check_status = db.Column(db.String(20), default='Pass')  # AI辨識狀態
+    unit_price = db.Column(db.Float, default=0.0)  # 單位價格
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
     
@@ -77,6 +84,12 @@ class FoodItem(db.Model):
             'category': self.category,
             'quantity': self.quantity,
             'unit': self.unit,
+            'storage_location': self.storage_location,
+            'storage_condition': self.storage_condition,
+            'inbound_date': self.inbound_date.strftime('%Y-%m-%d %H:%M:%S') if self.inbound_date else None,
+            'item_status': self.item_status,
+            'ai_check_status': self.ai_check_status,
+            'unit_price': self.unit_price,
             'days_remaining': self.days_remaining,
             'status': self.status,
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S'),

@@ -1,19 +1,19 @@
 /**
- * 食品效期辨識與管理系統 - 前端互動腳本
+ * 食品效期辨識與管理系統 - 前端互動腳本（完整修正版，含編輯功能修正）
  */
-
 // 立即執行，確認腳本載入
 console.log("食品效期辨識系統前端腳本已載入");
 
+// 全域變數
+let uploadedImages = [];
+let recognitionResults = [];
+let categoryChart = null;
+let selectedItems = new Set(); // 儲存被選中的項目索引
+
 // DOM 元素載入完成後執行
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     console.log("DOM已完全載入，開始初始化系統");
-    
-    // 初始化變數
-    let uploadedImages = [];
-    let recognitionResults = [];
-    let mergedResults = {}; // 新增：合併後的辨識結果
-    
+
     // DOM 元素
     const uploadArea = document.getElementById('uploadArea');
     const fileInput = document.getElementById('fileInput');
@@ -32,1217 +32,1281 @@ document.addEventListener('DOMContentLoaded', function() {
     const allTableBody = document.getElementById('allFoodList');
     const expiringEmptyMessage = document.getElementById('expiringEmptyMessage');
     const allEmptyMessage = document.getElementById('allEmptyMessage');
-    const dashboardContainer = document.getElementById('dashboardContainer');
-    const categoryFilterSelect = document.getElementById('categoryFilter'); // 新增：分類篩選選單
-    
-    // 檢查DOM元素是否存在 (新增日誌)
-    console.log("初始化DOM元素:");
-    console.log("- expiringTableBody:", expiringTableBody);
-    console.log("- allTableBody:", allTableBody);
-    
-    // 檢查DOM元素是否存在
-    console.log("檢查關鍵DOM元素:");
-    console.log("- uploadArea:", uploadArea);
-    console.log("- fileInput:", fileInput);
-    console.log("- previewContainer:", previewContainer);
-    console.log("- clearImagesBtn:", clearImagesBtn);
-    console.log("- recognizeBtn:", recognizeBtn);
-    
+    const categoryFilterSelect = document.getElementById('categoryFilter');
+
     // 初始化頁面
     initPage();
-    
-    // 上傳區域點擊事件
+
+    // 上傳區域點擊
     if (uploadArea) {
-        console.log("綁定上傳區域點擊事件");
-        uploadArea.addEventListener('click', function(e) {
-            console.log("上傳區域被點擊");
-            if (fileInput) {
-                fileInput.click();
-            } else {
-                console.error("找不到fileInput元素");
-                alert("系統錯誤：找不到檔案上傳元素");
-            }
+        uploadArea.addEventListener('click', function () {
+            fileInput.click();
         });
-    } else {
-        console.error("找不到uploadArea元素");
     }
-    
-    // 檔案選擇事件
+
+    // 檔案選擇
     if (fileInput) {
-        console.log("綁定檔案選擇事件");
-        fileInput.addEventListener('change', function(e) {
-            console.log("檔案選擇事件觸發:", e);
-            console.log("選擇的檔案數量:", this.files.length);
+        fileInput.addEventListener('change', function () {
             if (this.files.length > 0) {
                 handleFiles(this.files);
             }
         });
-    } else {
-        console.error("找不到fileInput元素");
     }
-    
+
     // 拖放事件
     if (uploadArea) {
-        console.log("綁定拖放事件");
-        uploadArea.addEventListener('dragover', function(e) {
-            console.log("拖放經過事件觸發");
+        uploadArea.addEventListener('dragover', function (e) {
             e.preventDefault();
             uploadArea.classList.add('highlight');
         });
-        
-        uploadArea.addEventListener('dragleave', function() {
-            console.log("拖放離開事件觸發");
+
+        uploadArea.addEventListener('dragleave', function () {
             uploadArea.classList.remove('highlight');
         });
-        
-        uploadArea.addEventListener('drop', function(e) {
-            console.log("拖放釋放事件觸發");
+
+        uploadArea.addEventListener('drop', function (e) {
             e.preventDefault();
             uploadArea.classList.remove('highlight');
-            
             if (e.dataTransfer.files.length > 0) {
-                console.log("拖放的檔案數量:", e.dataTransfer.files.length);
                 handleFiles(e.dataTransfer.files);
             }
         });
     }
-    
-    // 清除所有圖片按鈕
+
+    // 清除圖片
     if (clearImagesBtn) {
-        clearImagesBtn.addEventListener('click', function() {
-            console.log("清除所有圖片按鈕被點擊");
+        clearImagesBtn.addEventListener('click', function () {
             clearImages();
         });
     }
-    
-    // 識別食品按鈕
+
+    // 執行辨識
     if (recognizeBtn) {
-        recognizeBtn.addEventListener('click', function() {
-            console.log("識別食品按鈕被點擊");
+        recognizeBtn.addEventListener('click', function () {
             recognizeImages();
         });
     }
-    
-    // 清除表單按鈕
+
+    // 清除表單
     if (clearFormBtn) {
-        clearFormBtn.addEventListener('click', function() {
-            console.log("清除表單按鈕被點擊");
+        clearFormBtn.addEventListener('click', function () {
             clearForm();
         });
     }
-    
-    // 表單提交事件
-    if (foodForm) {
-        foodForm.addEventListener('submit', function(e) {
-            console.log("表單提交事件觸發");
-            e.preventDefault();
-            saveFood();
-        });
-    }
-    
-    // 重新整理資料按鈕
+
+    // 重新整理列表
     if (refreshExpiringBtn) {
-        refreshExpiringBtn.addEventListener('click', function() {
-            console.log("重新整理即將到期清單按鈕被點擊");
+        refreshExpiringBtn.addEventListener('click', function () {
             loadExpiringFoodList();
         });
     }
-    
+
     if (refreshAllBtn) {
-        refreshAllBtn.addEventListener('click', function() {
-            console.log("重新整理所有清單按鈕被點擊");
+        refreshAllBtn.addEventListener('click', function () {
             loadAllFoodList();
         });
     }
     
-    // 新增：分類篩選事件
+    // 分類篩選事件
     if (categoryFilterSelect) {
         categoryFilterSelect.addEventListener('change', function() {
             console.log("分類篩選變更:", this.value);
             filterFoodListByCategory(this.value);
         });
     }
-    
+
     /**
      * 初始化頁面
      */
     function initPage() {
         console.log("初始化頁面");
-        // 載入食品列表
-        loadExpiringFoodList();
-        loadAllFoodList();
-        
-        // 更新儀表板
-        updateDashboard();
-        
-        // 設置今天日期為預設到期日
+        // 設定 expiryDate 預設為今天
         const today = new Date();
         const formattedDate = today.toISOString().split('T')[0];
         const expiryDateInput = document.getElementById('expiryDate');
-        if (expiryDateInput) {
-            expiryDateInput.value = formattedDate;
-        }
-        
-        // 新增：載入分類統計
+        if (expiryDateInput) expiryDateInput.value = formattedDate;
+
+        // 載入列表與統計
+        loadAllFoodList();       // 主要表格
+        loadExpiringFoodList();  // 即將到期（30天內，未過期）
+        updateDashboard();
+
+        // 載入分類選單
         loadCategoryStats();
+
+        // 綁定表單提交事件
+        if (foodForm) {
+            foodForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                saveFood();
+            });
+        }
     }
-    
+
     /**
-     * 處理上傳的檔案
-     * @param {FileList} files - 上傳的檔案列表
+     * 處理上傳檔案
      */
     function handleFiles(files) {
-        console.log("處理上傳檔案，數量:", files.length);
-        
-        // 檢查檔案格式
+        console.log("handleFiles:", files);
+        // 驗證與限制
+        const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
         for (let i = 0; i < files.length; i++) {
-            const file = files[i];
-            console.log(`檢查檔案 ${i+1}:`, file.name, file.type, file.size);
-            
-            // 檢查檔案類型
-            const validTypes = ['image/jpeg', 'image/png', 'image/webp'];
-            if (!validTypes.includes(file.type)) {
-                alert(`不支援的檔案類型: ${file.name}\n請上傳JPG、PNG或WEBP格式的圖片`);
+            const f = files[i];
+            if (!validTypes.includes(f.type)) {
+                alert(`不支援的檔案類型: ${f.name}`);
                 return;
             }
-            
-            // 檢查檔案大小 (限制為10MB)
-            if (file.size > 10 * 1024 * 1024) {
-                alert(`檔案過大: ${file.name}\n請上傳小於10MB的圖片`);
+            if (f.size > 10 * 1024 * 1024) {
+                alert(`檔案過大: ${f.name} (上限 10MB)`);
                 return;
             }
         }
-        
-        // 顯示載入中
+
         showLoading('上傳圖片中...');
-        
-        // 創建FormData對象
+
         const formData = new FormData();
         for (let i = 0; i < files.length; i++) {
             formData.append('files[]', files[i]);
         }
-        
-        console.log("準備發送上傳請求到 /api/upload");
-        
-        // 發送上傳請求
+
         fetch('/api/upload', {
             method: 'POST',
             body: formData
         })
+        .then(resp => {
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            return resp.json();
+        })
+        .then(data => {
+            console.log('upload response', data);
+            if (data.results && data.results.length) {
+                data.results.forEach(r => {
+                    if (r.success) {
+                        uploadedImages.push({ path: r.image_path, filename: r.original_filename });
+                    } else {
+                        console.warn('upload failed for', r.original_filename, r.error);
+                    }
+                });
+                updatePreview();
+                updateButtonStatus();
+            } else {
+                alert('上傳失敗：伺服器回傳格式錯誤');
+            }
+            hideLoading();
+        })
+        .catch(err => {
+            console.error('upload error', err);
+            alert('上傳失敗: ' + err.message);
+            hideLoading();
+        });
+    }
+
+    /**
+     * 更新圖片預覽
+     */
+    function updatePreview() {
+        if (!previewContainer) return;
+        previewContainer.innerHTML = '';
+        if (uploadedImages.length === 0) {
+            previewContainer.style.display = 'none';
+            return;
+        }
+        previewContainer.style.display = 'flex';
+        uploadedImages.forEach((img, idx) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'preview-item';
+            wrap.style.position = 'relative';
+            wrap.style.width = '150px';
+
+            const imageEl = document.createElement('img');
+            imageEl.src = img.path;
+            imageEl.alt = img.filename;
+            imageEl.style.width = '150px';
+            imageEl.style.height = '150px';
+            imageEl.className = 'object-fit-cover rounded';
+
+            const btn = document.createElement('button');
+            btn.className = 'btn btn-sm btn-danger btn-remove';
+            btn.style.position = 'absolute';
+            btn.style.top = '4px';
+            btn.style.right = '4px';
+            btn.innerHTML = '<i class="bi bi-x-lg"></i>';
+            btn.addEventListener('click', function () {
+                removeImage(idx);
+            });
+
+            wrap.appendChild(imageEl);
+            wrap.appendChild(btn);
+            previewContainer.appendChild(wrap);
+        });
+    }
+
+    /**
+     * 移除單張圖片（前端列表 + 後端刪除）
+     */
+    function removeImage(index) {
+        const toRemove = uploadedImages[index];
+        if (!toRemove) return;
+        // 立即從前端移除
+        uploadedImages.splice(index, 1);
+        updatePreview();
+        updateButtonStatus();
+        // 非同步通知後端刪除（不阻塞 UI）
+        fetch('/api/delete-image', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image_path: toRemove.path })
+        }).catch(err => console.warn('delete-image failed', err));
+    }
+
+    /**
+     * 清除全部上傳圖片
+     */
+    function clearImages() {
+        // 通知後端刪除並清空陣列
+        uploadedImages.forEach(img => {
+            fetch('/api/delete-image', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image_path: img.path })
+            }).catch(() => {});
+        });
+        uploadedImages = [];
+        updatePreview();
+        updateButtonStatus();
+    }
+
+    /**
+     * 根據是否有上傳圖片更新按鈕狀態
+     */
+    function updateButtonStatus() {
+        const has = uploadedImages.length > 0;
+        if (clearImagesBtn) clearImagesBtn.disabled = !has;
+        if (recognizeBtn) recognizeBtn.disabled = !has;
+    }
+
+    /**
+     * 呼叫後端辨識 API
+     */
+    function recognizeImages() {
+        if (uploadedImages.length === 0) {
+            alert('請先上傳圖片');
+            return;
+        }
+        showLoading('辨識中...');
+        const imagePaths = uploadedImages.map(i => i.path);
+        fetch('/api/recognize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ images: imagePaths })
+        })
+        .then(resp => {
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            return resp.json();
+        })
+        .then(data => {
+            console.log('recognize result', data);
+            if (Array.isArray(data.results)) {
+                recognitionResults = data.results;
+                selectedItems.clear(); // 清空選擇狀態
+                // 顯示至畫面
+                displayRecognitionResults();
+            } else {
+                alert('辨識失敗：回傳格式錯誤');
+            }
+            hideLoading();
+        })
+        .catch(err => {
+            console.error('recognize error', err);
+            alert('辨識失敗: ' + err.message);
+            hideLoading();
+        });
+    }
+
+    /**
+     * 顯示辨識結果（含條碼顯示和選擇框）
+     */
+    function displayRecognitionResults() {
+        console.log("顯示辨識結果");
+        
+        if (resultsContainer && recognitionResultsDiv) {
+            // 清空舊結果
+            resultsContainer.innerHTML = '';
+            
+            // 顯示結果區塊
+            recognitionResultsDiv.style.display = 'block';
+            
+            // 為每個結果創建卡片
+            recognitionResults.forEach((result, index) => {
+                const resultCard = document.createElement('div');
+                resultCard.classList.add('card', 'mb-3', 'recognition-card');
+                
+                // 條碼顯示邏輯
+                const barcodeDisplay = result.barcode ? 
+                    `<p class="card-text"><strong>條碼:</strong> ${result.barcode}</p>` : 
+                    `<p class="card-text"><strong>條碼:</strong> 未辨識到條碼</p>`;
+                
+                let cardBody = `
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <img src="${result.image_path}" class="img-fluid rounded" alt="食品圖片">
+                            </div>
+                            <div class="col-md-6">
+                                <h5 class="card-title">${result.food_name || '無法辨識'}</h5>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <p class="card-text"><strong>到期日:</strong> ${result.expiry_date || '無法辨識'}</p>
+                                        <p class="card-text"><strong>分類:</strong> ${result.category || '其他'}</p>
+                                    </div>
+                                    <div class="col-md-6">
+                                        ${barcodeDisplay}
+                                        <p class="card-text"><strong>數量:</strong> ${result.quantity || '1'} ${result.unit || '個'}</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="d-flex flex-column h-100 justify-content-between">
+                                    <div class="form-check">
+                                        <input class="form-check-input item-checkbox" type="checkbox" value="${index}" id="itemCheckbox${index}">
+                                        <label class="form-check-label" for="itemCheckbox${index}">
+                                            選擇此項目
+                                        </label>
+                                    </div>
+                                    <div>
+                                        <button class="btn btn-primary btn-sm btn-fill-form w-100 mb-2" data-index="${index}">填入表單</button>
+                                        <button class="btn btn-outline-secondary btn-sm w-100 mb-1" onclick="fillSingleField(${index}, 'name')">僅用名稱</button>
+                                        <button class="btn btn-outline-secondary btn-sm w-100 mb-1" onclick="fillSingleField(${index}, 'expiryDate')">僅用到期日</button>
+                                        <button class="btn btn-outline-secondary btn-sm w-100" onclick="fillSingleField(${index}, 'barcode')">僅用條碼</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                resultCard.innerHTML = cardBody;
+                resultsContainer.appendChild(resultCard);
+            });
+
+            // 綁定選擇框事件
+            document.querySelectorAll('.item-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    const index = parseInt(this.value);
+                    if (this.checked) {
+                        selectedItems.add(index);
+                    } else {
+                        selectedItems.delete(index);
+                    }
+                    updateMergeButtonState();
+                });
+            });
+
+            // 綁定填入表單按鈕事件
+            document.querySelectorAll('.btn-fill-form').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = parseInt(this.getAttribute('data-index'));
+                    fillFormFromRecognition(index);
+                });
+            });
+
+            // 更新合併按鈕狀態
+            updateMergeButtonState();
+        }
+    }
+
+    /**
+     * 更新合併按鈕狀態
+     */
+    function updateMergeButtonState() {
+        const mergeSelectedBtn = document.getElementById('mergeSelectedBtn');
+        if (mergeSelectedBtn) {
+            if (selectedItems.size > 0) {
+                mergeSelectedBtn.disabled = false;
+                mergeSelectedBtn.textContent = `合併選擇的項目 (${selectedItems.size})`;
+            } else {
+                mergeSelectedBtn.disabled = true;
+                mergeSelectedBtn.textContent = '合併選擇的項目';
+            }
+        }
+    }
+
+    /**
+     * 合併選擇的辨識結果
+     */
+    function mergeSelectedResults() {
+        if (selectedItems.size === 0) {
+            alert('請先選擇要合併的項目');
+            return;
+        }
+
+        const selectedResults = Array.from(selectedItems).map(index => recognitionResults[index]);
+        
+        if (!confirm(`確定要將 ${selectedItems.size} 筆選擇的辨識結果加入食品清單？`)) {
+            return;
+        }
+
+        showLoading("正在寫入選擇的食品清單...");
+
+        let successCount = 0;
+        let errorCount = 0;
+        let currentIndex = 0;
+
+        function saveNext() {
+            if (currentIndex >= selectedResults.length) {
+                // 全部完成
+                console.log("選擇性合併完成，成功:", successCount, "失敗:", errorCount);
+                
+                // 清除已合併的項目
+                selectedResults.forEach((result, index) => {
+                    const originalIndex = Array.from(selectedItems)[index];
+                    recognitionResults.splice(originalIndex, 1);
+                });
+                
+                // 清空選擇狀態
+                selectedItems.clear();
+                
+                // 更新UI
+                displayRecognitionResults();
+                updatePreview();
+                updateButtonStatus();
+                
+                // 重新載入列表
+                loadAllFoodList();
+                loadExpiringFoodList();
+                updateDashboard();
+                
+                hideLoading();
+                
+                // 顯示結果訊息
+                if (errorCount === 0) {
+                    alert(`✅ 所有 ${successCount} 筆選擇的辨識結果已成功加入食品清單！`);
+                } else {
+                    alert(`⚠️ 完成合併！成功: ${successCount} 筆，失敗: ${errorCount} 筆`);
+                }
+                return;
+            }
+
+            const result = selectedResults[currentIndex];
+            console.log(`處理第 ${currentIndex + 1} 筆選擇的資料:`, result);
+
+            const foodData = {
+                id: '',
+                name: result.food_name || '未命名食品',
+                category: result.category || '其他',
+                expiry_date: result.expiry_date || new Date().toISOString().split('T')[0],
+                barcode: result.barcode || '',
+                quantity: result.quantity || '1',
+                unit: result.unit || '個',
+                batch_number: result.batch_number || '',
+                notes: result.notes || '',
+                image_path: result.image_path || ''
+            };
+
+            // 更新載入訊息
+            loadingMessage.textContent = `正在寫入選擇的食品清單... (${currentIndex + 1}/${selectedResults.length})`;
+
+            fetch('/api/save-food', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(foodData)
+            })
+            .then(resp => {
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                return resp.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    successCount++;
+                    console.log(`第 ${currentIndex + 1} 筆選擇的資料保存成功`);
+                } else {
+                    errorCount++;
+                    console.warn(`第 ${currentIndex + 1} 筆選擇的資料保存失敗:`, data.error);
+                }
+                currentIndex++;
+                saveNext();
+            })
+            .catch(err => {
+                console.error(`第 ${currentIndex + 1} 筆選擇的資料保存錯誤:`, err);
+                errorCount++;
+                currentIndex++;
+                saveNext(); // 即使失敗也繼續
+            });
+        }
+
+        saveNext();
+    }
+
+    /**
+     * 填入單一欄位到表單
+     */
+    window.fillSingleField = function(index, fieldName) {
+        const result = recognitionResults[index];
+        if (!result) return;
+
+        switch(fieldName) {
+            case 'name':
+                document.getElementById('name').value = result.food_name || '';
+                break;
+            case 'expiryDate':
+                document.getElementById('expiryDate').value = result.expiry_date || '';
+                break;
+            case 'barcode':
+                document.getElementById('barcode').value = result.barcode || '';
+                break;
+            case 'category':
+                document.getElementById('category').value = result.category || '其他';
+                break;
+        }
+
+        // 滾動到表單位置
+        const foodForm = document.getElementById('foodForm');
+        if (foodForm) {
+            foodForm.scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        alert(`已將 ${getFieldDisplayName(fieldName)} 填入表單`);
+    };
+
+    /**
+     * 取得欄位顯示名稱
+     */
+    function getFieldDisplayName(fieldName) {
+        const fieldMap = {
+            'name': '食品名稱',
+            'expiryDate': '到期日',
+            'barcode': '條碼',
+            'category': '分類'
+        };
+        return fieldMap[fieldName] || fieldName;
+    }
+
+    /**
+     * 將辨識結果填入表單（含條碼）
+     * @param {number} index - 辨識結果的索引
+     */
+    function fillFormFromRecognition(index) {
+        console.log("填入表單，索引:", index);
+        
+        const result = recognitionResults[index];
+        
+        if (result) {
+            document.getElementById('foodId').value = '';
+            document.getElementById('name').value = result.food_name || '';
+            document.getElementById('expiryDate').value = result.expiry_date || '';
+            document.getElementById('imagePath').value = result.image_path || '';
+            document.getElementById('barcode').value = result.barcode || ''; // 填入條碼
+            document.getElementById('quantity').value = result.quantity || '1';
+            document.getElementById('unit').value = result.unit || '個';
+            document.getElementById('batchNumber').value = result.batch_number || '';
+            document.getElementById('notes').value = result.notes || '';
+            
+            // 自動選擇最接近的類別
+            const category = result.category || '其他';
+            const categorySelect = document.getElementById('category');
+            
+            // 檢查選項是否存在
+            let optionExists = false;
+            for (let i = 0; i < categorySelect.options.length; i++) {
+                if (categorySelect.options[i].value === category) {
+                    optionExists = true;
+                    break;
+                }
+            }
+            
+            // 如果不存在，新增選項
+            if (!optionExists) {
+                const newOption = new Option(category, category, true, true);
+                categorySelect.add(newOption);
+            } else {
+                categorySelect.value = category;
+            }
+            
+            // 滾動到表單位置
+            if (foodForm) {
+                foodForm.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+    }
+
+    /**
+     * 清除表單內容
+     */
+    function clearForm() {
+        document.getElementById('foodId').value = '';
+        document.getElementById('name').value = '';
+        document.getElementById('category').value = '其他';
+        document.getElementById('expiryDate').value = new Date().toISOString().split('T')[0];
+        document.getElementById('barcode').value = '';
+        document.getElementById('quantity').value = '1';
+        document.getElementById('unit').value = '個';
+        document.getElementById('batchNumber').value = '';
+        document.getElementById('notes').value = '';
+        document.getElementById('imagePath').value = '';
+    }
+
+    /**
+     * 儲存食品資料（新增/編輯）- 修正版
+     */
+    function saveFood() {
+        const foodId = document.getElementById('foodId').value;
+        const foodData = {
+            name: document.getElementById('name').value,
+            category: document.getElementById('category').value,
+            expiry_date: document.getElementById('expiryDate').value,
+            barcode: document.getElementById('barcode').value,
+            quantity: document.getElementById('quantity').value,
+            unit: document.getElementById('unit').value,
+            batch_number: document.getElementById('batchNumber').value,
+            notes: document.getElementById('notes').value,
+            image_path: document.getElementById('imagePath').value
+        };
+
+        if (!foodData.name) {
+            alert('請填寫食品名稱');
+            return;
+        }
+
+        console.log("儲存食品資料:", foodData, "ID:", foodId);
+
+        showLoading(foodId ? '更新中...' : '儲存中...');
+
+        // 根據是否有ID決定是新增還是更新
+        let url, method;
+        if (foodId) {
+            // 編輯模式 - 使用跟新增相同的端點，但將ID加入到資料中
+            url = '/api/save-food';
+            method = 'POST';
+            foodData.id = foodId; // 重要：將ID加入到資料中
+        } else {
+            // 新增模式
+            url = '/api/save-food';
+            method = 'POST';
+        }
+
+        console.log("請求:", method, url, foodData);
+
+        fetch(url, {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(foodData)
+        })
         .then(response => {
-            console.log("上傳請求回應狀態:", response.status);
+            console.log("回應狀態:", response.status);
             if (!response.ok) {
                 throw new Error(`HTTP錯誤! 狀態: ${response.status}`);
             }
             return response.json();
         })
         .then(data => {
-            console.log("上傳請求回應數據:", data);
-            
-            if (data.results && data.results.length > 0) {
-                // 處理上傳結果
-                data.results.forEach(result => {
-                    if (result.success) {
-                        // 添加到上傳圖片列表
-                        uploadedImages.push({
-                            path: result.image_path,
-                            filename: result.original_filename
-                        });
-                        console.log("成功上傳圖片:", result.original_filename);
-                    } else {
-                        console.error("圖片上傳失敗:", result.original_filename, result.error);
-                    }
-                });
-                
-                // 更新預覽
-                updatePreview();
-                
-                // 更新按鈕狀態
-                updateButtonStatus();
-            } else {
-                console.error("上傳回應中沒有結果數據");
-                alert('上傳圖片失敗，伺服器回應無效');
-            }
-            
-            // 隱藏載入中
-            hideLoading();
-        })
-        .catch(error => {
-            console.error('上傳圖片失敗:', error);
-            alert('上傳圖片失敗: ' + error.message);
-            hideLoading();
-        });
-    }
-    
-    /**
-     * 更新圖片預覽
-     */
-    function updatePreview() {
-        console.log("更新圖片預覽，圖片數量:", uploadedImages.length);
-        
-        // 清空預覽容器
-        if (previewContainer) {
-            previewContainer.innerHTML = '';
-            
-            // 如果有上傳的圖片，顯示預覽容器
-            if (uploadedImages.length > 0) {
-                previewContainer.style.display = 'flex';
-                
-                // 為每張圖片創建預覽元素
-                uploadedImages.forEach((image, index) => {
-                    const previewItem = document.createElement('div');
-                    previewItem.className = 'preview-item';
-                    
-                    const img = document.createElement('img');
-                    img.src = image.path;
-                    img.alt = image.filename;
-                    
-                    const deleteBtn = document.createElement('button');
-                    deleteBtn.className = 'delete-btn';
-                    deleteBtn.innerHTML = '<i class="bi bi-x"></i>';
-                    deleteBtn.dataset.index = index;
-                    deleteBtn.addEventListener('click', function() {
-                        deleteImage(index);
-                    });
-                    
-                    previewItem.appendChild(img);
-                    previewItem.appendChild(deleteBtn);
-                    previewContainer.appendChild(previewItem);
-                });
-            } else {
-                previewContainer.style.display = 'none';
-            }
-        } else {
-            console.error("找不到previewContainer元素");
-        }
-    }
-    
-    /**
-     * 更新按鈕狀態
-     */
-    function updateButtonStatus() {
-        console.log("更新按鈕狀態");
-        
-        if (clearImagesBtn) {
-            clearImagesBtn.disabled = uploadedImages.length === 0;
-        }
-        
-        if (recognizeBtn) {
-            recognizeBtn.disabled = uploadedImages.length === 0;
-        }
-    }
-    
-    /**
-     * 刪除圖片
-     * @param {number} index - 圖片索引
-     */
-    function deleteImage(index) {
-        console.log("刪除圖片，索引:", index);
-        
-        // 顯示載入中
-        showLoading('刪除圖片中...');
-        
-        // 獲取要刪除的圖片路徑
-        const imagePath = uploadedImages[index].path;
-        
-        // 發送刪除請求
-        fetch('/api/delete-image', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                image_path: imagePath
-            })
-        })
-        .then(response => response.json())
-        .then(data => {
+            console.log("回應資料:", data);
             if (data.success) {
-                console.log("圖片刪除成功");
-                // 從列表中移除
-                uploadedImages.splice(index, 1);
-                
-                // 更新預覽
-                updatePreview();
-                
-                // 更新按鈕狀態
-                updateButtonStatus();
+                alert(foodId ? '食品資料已更新！' : '食品資料已儲存！');
+                clearForm();
+                loadAllFoodList();
+                loadExpiringFoodList();
+                updateDashboard();
             } else {
-                console.error("圖片刪除失敗:", data.error);
-                alert('刪除圖片失敗：' + (data.error || '未知錯誤'));
+                alert('儲存失敗: ' + (data.error || '未知錯誤'));
             }
-            
-            // 隱藏載入中
             hideLoading();
         })
         .catch(error => {
-            console.error('刪除圖片失敗:', error);
-            alert('刪除圖片失敗，請重試');
+            console.error('儲存食品失敗:', error);
+            
+            // 提供更詳細的錯誤處理
+            if (error.message.includes('404')) {
+                alert('API端點不存在。請確認後端伺服器正在運行，且 /api/save-food 端點可用。');
+            } else {
+                alert('儲存失敗: ' + error.message);
+            }
             hideLoading();
         });
     }
-    
+
     /**
-     * 清除所有圖片
+     * 合併所有辨識結果（含條碼）
      */
-    function clearImages() {
-        console.log("清除所有圖片");
+    function mergeAllResults() {
+        console.log("開始合併所有辨識結果", recognitionResults);
         
-        // 如果沒有圖片，直接返回
-        if (uploadedImages.length === 0) {
+        if (!recognitionResults || recognitionResults.length === 0) {
+            alert("目前沒有辨識結果可合併。請先上傳並執行 AI 辨識。");
             return;
         }
-        
-        // 確認是否清除
-        if (!confirm('確定要清除所有上傳的圖片嗎？')) {
+
+        if (!confirm(`確定要將 ${recognitionResults.length} 筆辨識結果加入食品清單？`)) {
             return;
         }
-        
-        // 顯示載入中
-        showLoading('清除圖片中...');
-        
-        // 創建刪除請求的Promise陣列
-        const deletePromises = uploadedImages.map(image => {
-            return fetch('/api/delete-image', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    image_path: image.path
-                })
-            }).then(response => response.json());
-        });
-        
-        // 等待所有刪除請求完成
-        Promise.all(deletePromises)
-            .then(() => {
-                console.log("所有圖片刪除成功");
-                // 清空列表
+
+        showLoading("正在寫入食品清單...");
+        console.log("開始寫入食品清單，數量:", recognitionResults.length);
+
+        let successCount = 0;
+        let errorCount = 0;
+        let currentIndex = 0;
+
+        function saveNext() {
+            if (currentIndex >= recognitionResults.length) {
+                // 全部完成
+                console.log("合併完成，成功:", successCount, "失敗:", errorCount);
+                
+                // 清除辨識結果和圖片
+                recognitionResults = [];
                 uploadedImages = [];
                 
-                // 更新預覽
+                // 更新UI
                 updatePreview();
-                
-                // 更新按鈕狀態
                 updateButtonStatus();
                 
-                // 隱藏載入中
-                hideLoading();
-            })
-            .catch(error => {
-                console.error('清除圖片失敗:', error);
-                alert('清除圖片失敗，請重試');
-                hideLoading();
-            });
-    }
-    
-    /**
-     * 識別圖片
-     */
-    function recognizeImages() {
-        console.log("開始識別圖片");
-        
-        // 如果沒有圖片，直接返回
-        if (uploadedImages.length === 0) {
-            return;
-        }
-        
-        // 顯示載入中
-        showLoading('識別食品中，這可能需要一些時間...');
-        
-        // 準備圖片路徑列表
-        const imagePaths = uploadedImages.map(image => image.path);
-        
-        // 發送識別請求
-        fetch('/api/recognize', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                images: imagePaths
-            })
-        })
-        .then(response => {
-            // 檢查 HTTP 回應是否成功
-            if (!response.ok) {
-                console.error("HTTP 錯誤，狀態碼:", response.status, response.statusText);
-                // 嘗試讀取後端返回的錯誤訊息
-                return response.json().then(errorData => {
-                    throw new Error(errorData.error || `HTTP 錯誤: ${response.status}`);
-                }).catch(() => {
-                    // 如果無法解析 JSON 錯誤訊息，則拋出通用錯誤
-                    throw new Error(`網路或伺服器錯誤: ${response.status}`);
-                });
-            }
-            return response.json();
-        })
-        .then(data => {
-            console.log("識別結果回應:", data); // 輸出原始回應數據
-            
-            // 檢查回應數據結構，確保有 success 屬性
-            if (data && data.results && Array.isArray(data.results)) {
-                // 保存識別結果
-                recognitionResults = data.results;
-                
-                // 重置合併結果
-                mergedResults = {};
-                
-                // 顯示識別結果
-                showRecognitionResults(data.results);
-            } else {
-                console.error("識別回應中沒有預期的數據結構:", data);
-                alert('識別失敗：後端數據結構異常');
-            }
-            
-            // 隱藏載入中
-            hideLoading();
-        })
-        .catch(error => {
-            console.error('識別食品失敗:', error);
-            alert('識別食品失敗：' + (error.message || '請檢查網路連線或稍後再試'));
-            hideLoading();
-        });
-    }
-    
-    /**
-     * 顯示識別結果
-     * @param {Array} results - 識別結果列表
-     */
-    function showRecognitionResults(results) {
-        console.log("顯示識別結果，數量:", results.length);
-        
-        // 清空結果容器
-        if (resultsContainer) {
-            resultsContainer.innerHTML = '';
-            
-            // 顯示結果區域
-            if (recognitionResultsDiv) {
-                recognitionResultsDiv.style.display = 'block';
-            }
-            
-            // 為每個結果創建卡片
-            results.forEach((result, index) => {
-                const card = document.createElement('div');
-                card.className = 'card mb-3 recognition-result';
-                
-                // 獲取識別結果 - 直接使用 result 物件
-                const recognitionResult = result; 
-                
-                // 創建卡片內容
-                let cardContent = `
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-4">
-                                <img src="${result.image_path}" class="img-fluid rounded" alt="食品圖片">
-                            </div>
-                            <div class="col-md-8">
-                                <h5 class="card-title">識別結果 #${index + 1}</h5>
-                `;
-                
-                // 檢查識別是否成功
-                if (recognitionResult.success) {
-                    // 添加識別到的資訊
-                    cardContent += `
-                        <div class="mb-2">
-                            <strong>品名：</strong> ${recognitionResult.food_name || '未識別到'}
-                        </div>
-                        <div class="mb-2">
-                            <strong>條碼：</strong> ${recognitionResult.barcode || '未識別到'}
-                        </div>
-                        <div class="mb-2">
-                            <strong>到期日：：</strong> ${recognitionResult.expiry_date || '未識別到'}
-                        </div>
-                        <div class="mb-2">
-                            <strong>分類：</strong> ${recognitionResult.food_category || '其他'}
-                        </div>
-                        <div class="mt-3">
-                            <button class="btn btn-primary btn-sm use-result-btn" data-index="${index}">使用此結果</button>
-                        </div>
-                    `;
-                } else {
-                    // 識別失敗
-                    cardContent += `
-                        <div class="alert alert-warning">
-                            識別失敗：${recognitionResult.error || '未知錯誤'}
-                        </div>
-                    `;
-                }
-                
-                cardContent += `
-                            </div>
-                        </div>
-                    </div>
-                `;
-                
-                card.innerHTML = cardContent;
-                
-                // 添加使用結果按鈕事件
-                const useResultBtn = card.querySelector('.use-result-btn');
-                if (useResultBtn) {
-                    useResultBtn.addEventListener('click', function() {
-                        const resultIndex = parseInt(this.dataset.index);
-                        useRecognitionResult(resultIndex);
-                    });
-                }
-                
-                resultsContainer.appendChild(card);
-            });
-        } else {
-            console.error("找不到resultsContainer元素");
-        }
-    }
-    
-    /**
-     * 使用識別結果
-     * @param {number} index - 結果索引
-     */
-    function useRecognitionResult(index) {
-        console.log("使用識別結果，索引:", index);
-        
-        // 獲取識別結果
-        const result = recognitionResults[index];
-        
-        if (!result.success) {
-            alert('無法使用失敗的識別結果');
-            return;
-        }
-        
-        // 新增：智能合併結果
-        mergeRecognitionResult(result);
-        
-        // 填充表單
-        fillFormWithMergedResults();
-    }
-    
-    /**
-     * 新增：智能合併識別結果
-     * @param {Object} result - 識別結果
-     */
-    function mergeRecognitionResult(result) {
-        console.log("合併識別結果:", result);
-        
-        // 合併條碼
-        if (result.barcode && !mergedResults.barcode) {
-            mergedResults.barcode = result.barcode;
-        }
-        
-        // 合併品名
-        if (result.food_name && !mergedResults.name) {
-            mergedResults.name = result.food_name;
-        }
-        
-        // 合併到期日
-        if (result.expiry_date && !mergedResults.expiry_date) {
-            mergedResults.expiry_date = result.expiry_date;
-        }
-        
-        // 合併分類
-        if (result.food_category && !mergedResults.category) {
-            mergedResults.category = result.food_category;
-        }
-        
-        // 合併圖片路徑
-        if (result.image_path && !mergedResults.image_path) {
-            mergedResults.image_path = result.image_path;
-        }
-        
-        console.log("合併後的結果:", mergedResults);
-    }
-    
-    /**
-     * 新增：使用合併後的結果填充表單
-     */
-    function fillFormWithMergedResults() {
-        console.log("填充表單，使用合併後的結果");
-        
-        // 填充條碼
-        const barcodeInput = document.getElementById('barcode');
-        if (barcodeInput && mergedResults.barcode) {
-            barcodeInput.value = mergedResults.barcode;
-        }
-        
-        // 填充品名
-        const nameInput = document.getElementById('name');
-        if (nameInput && mergedResults.name) {
-            nameInput.value = mergedResults.name;
-        }
-        
-        // 填充到期日
-        const expiryDateInput = document.getElementById('expiryDate');
-        if (expiryDateInput && mergedResults.expiry_date) {
-            expiryDateInput.value = mergedResults.expiry_date;
-        }
-        
-        // 填充分類
-        const categorySelect = document.getElementById('category');
-        if (categorySelect && mergedResults.category) {
-            // 檢查是否有對應的選項
-            const options = Array.from(categorySelect.options);
-            const option = options.find(opt => opt.value === mergedResults.category);
-            
-            if (option) {
-                categorySelect.value = mergedResults.category;
-            }
-        }
-        
-        // 填充圖片路徑
-        const imagePathInput = document.getElementById('imagePath');
-        if (imagePathInput && mergedResults.image_path) {
-            imagePathInput.value = mergedResults.image_path;
-        }
-    }
-    
-    /**
-     * 清除表單
-     */
-    function clearForm() {
-        console.log("清除表單");
-        
-        // 重置表單
-        if (foodForm) {
-            foodForm.reset();
-            
-            // 清除隱藏字段
-            const foodIdInput = document.getElementById('foodId');
-            if (foodIdInput) {
-                foodIdInput.value = '';
-            }
-            
-            const imagePathInput = document.getElementById('imagePath');
-            if (imagePathInput) {
-                imagePathInput.value = '';
-            }
-            
-            // 設置今天日期為預設到期日
-            const today = new Date();
-            const formattedDate = today.toISOString().split('T')[0];
-            const expiryDateInput = document.getElementById('expiryDate');
-            if (expiryDateInput) {
-                expiryDateInput.value = formattedDate;
-            }
-        }
-        
-        // 清除合併結果
-        mergedResults = {};
-    }
-    
-    /**
-     * 保存食品資料
-     */
-    function saveFood() {
-        console.log("保存食品資料");
-        
-        // 獲取表單數據
-        const foodId = document.getElementById('foodId').value;
-        const barcode = document.getElementById('barcode').value;
-        const name = document.getElementById('name').value;
-        const expiryDate = document.getElementById('expiryDate').value;
-        const batchNumber = document.getElementById('batchNumber').value;
-        const imagePath = document.getElementById('imagePath').value;
-        const notes = document.getElementById('notes').value;
-        const category = document.getElementById('category').value;
-        const quantity = document.getElementById('quantity').value;
-        const unit = document.getElementById('unit').value;
-        
-        // 檢查必填字段
-        if (!name) {
-            alert('請輸入品名');
-            return;
-        }
-        
-        if (!expiryDate) {
-            alert('請選擇到期日');
-            return;
-        }
-        
-        // 顯示載入中
-        showLoading('保存食品資料中...');
-        
-        // 準備請求數據
-        const requestData = {
-            id: foodId || null,
-            barcode: barcode,
-            name: name,
-            expiry_date: expiryDate,
-            batch_number: batchNumber,
-            image_path: imagePath,
-            notes: notes,
-            category: category,
-            quantity: quantity,
-            unit: unit
-        };
-        
-        // 發送保存請求
-        fetch('/api/save-food', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(requestData)
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                console.log("食品資料保存成功:", data.food_item);
-                
-                // 清除表單
-                clearForm();
-                
-                // 重新載入食品列表
-                loadExpiringFoodList();
+                // 重新載入列表
                 loadAllFoodList();
-                
-                // 更新儀表板
+                loadExpiringFoodList();
                 updateDashboard();
                 
-                // 顯示成功訊息
-                alert('食品資料已成功保存');
-            } else {
-                console.error("食品資料保存失敗:", data.error);
-                alert('保存食品資料失敗：' + (data.error || '未知錯誤'));
+                hideLoading();
+                
+                // 顯示結果訊息
+                if (errorCount === 0) {
+                    alert(`✅ 所有 ${successCount} 筆辨識結果已成功加入食品清單！`);
+                } else {
+                    alert(`⚠️ 完成合併！成功: ${successCount} 筆，失敗: ${errorCount} 筆`);
+                }
+                return;
             }
-            
-            // 隱藏載入中
-            hideLoading();
-        })
-        .catch(error => {
-            console.error('保存食品資料失敗:', error);
-            alert('保存食品資料失敗，請重試');
-            hideLoading();
-        });
-    }
-    
-    /**
-     * 載入即將到期食品列表
-     */
-    function loadExpiringFoodList() {
-        console.log("載入即將到期食品列表");
-        
-        // 顯示載入中
-        showLoading('載入即將到期食品列表中...');
-        
-        // 發送請求
-        fetch('/api/expiring-food')
-            .then(response => response.json())
+
+            const result = recognitionResults[currentIndex];
+            console.log(`處理第 ${currentIndex + 1} 筆資料:`, result);
+
+            const foodData = {
+                id: '',
+                name: result.food_name || '未命名食品',
+                category: result.category || '其他',
+                expiry_date: result.expiry_date || new Date().toISOString().split('T')[0],
+                barcode: result.barcode || '', // 包含條碼
+                quantity: result.quantity || '1',
+                unit: result.unit || '個',
+                batch_number: result.batch_number || '',
+                notes: result.notes || '',
+                image_path: result.image_path || ''
+            };
+
+            // 更新載入訊息
+            loadingMessage.textContent = `正在寫入食品清單... (${currentIndex + 1}/${recognitionResults.length})`;
+
+            fetch('/api/save-food', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(foodData)
+            })
+            .then(resp => {
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                return resp.json();
+            })
             .then(data => {
                 if (data.success) {
-                    console.log("即將到期食品列表載入成功:", data.food_items);
-                    console.log("從後端獲取即將到期食品列表:", data.food_items);
-                    
-                    // 更新表格
-                    updateFoodTable(expiringTableBody, data.food_items);
-                    
-                    // 更新儀表板
-                    updateDashboard();
+                    successCount++;
+                    console.log(`第 ${currentIndex + 1} 筆保存成功`);
                 } else {
-                    console.error("即將到期食品列表載入失敗:", data.error);
-                    alert('載入即將到期食品列表失敗：' + (data.error || '未知錯誤'));
+                    errorCount++;
+                    console.warn(`第 ${currentIndex + 1} 筆保存失敗:`, data.error);
                 }
-                
-                // 隱藏載入中
-                hideLoading();
+                currentIndex++;
+                saveNext();
             })
-            .catch(error => {
-                console.error('載入即將到期食品列表失敗:', error);
-                alert('載入即將到期食品列表失敗，請重試');
-                hideLoading();
+            .catch(err => {
+                console.error(`第 ${currentIndex + 1} 筆保存錯誤:`, err);
+                errorCount++;
+                currentIndex++;
+                saveNext(); // 即使失敗也繼續
+            });
+        }
+
+        saveNext();
+    }
+
+    /**
+     * 載入即將到期食品（30天內，未過期）- 修正版（含備註欄位）
+     */
+    function loadExpiringFoodList() {
+        console.log("載入即將到期食品列表（30天內）");
+        
+        fetch('/api/expiring-food')
+            .then(resp => {
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                return resp.json();
+            })
+            .then(data => {
+                console.log("即將到期食品數據:", data);
+                if (data.success) {
+                    // 過濾掉已過期的食品，只顯示30天內但還未過期的
+                    const expiringItems = data.food_items.filter(item => {
+                        const expiry = new Date(item.expiry_date);
+                        const today = new Date();
+                        const diffDays = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+                        return diffDays >= 0 && diffDays <= 30; // 0-30天內，未過期
+                    });
+                    
+                    console.log("過濾後的即將到期食品:", expiringItems.length);
+                    displayExpiringFoodList(expiringItems);
+                } else {
+                    console.error("獲取即將到期食品失敗:", data.error);
+                }
+            })
+            .catch(err => {
+                console.error('載入即將到期食品失敗:', err);
+                if (expiringTableBody) {
+                    expiringTableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">載入失敗</td></tr>`;
+                }
             });
     }
-    
+
+    /**
+     * 專門顯示即將到期食品列表（30天內，未過期）- 修正版（全部黃色）
+     */
+    function displayExpiringFoodList(foodItems) {
+        console.log("顯示即將到期食品列表（30天內），數量:", foodItems.length);
+        
+        if (!expiringTableBody) return;
+        
+        expiringTableBody.innerHTML = '';
+
+        if (!foodItems || foodItems.length === 0) {
+            if (expiringEmptyMessage) {
+                expiringEmptyMessage.style.display = 'table-row';
+                expiringEmptyMessage.innerHTML = '<td colspan="8" class="text-center">沒有即將到期的食品（30天內）</td>';
+            }
+            return;
+        } else {
+            if (expiringEmptyMessage) {
+                expiringEmptyMessage.style.display = 'none';
+            }
+        }
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        foodItems.forEach(item => {
+            const row = document.createElement('tr');
+            const expiry = new Date(item.expiry_date);
+            expiry.setHours(0, 0, 0, 0);
+            
+            const diffTime = expiry - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            let statusBadge = '';
+            
+            // 即將到期列表：全部顯示黃色 badge
+            if (diffDays === 0) {
+                statusBadge = `<span class="badge bg-warning">今天到期</span>`;
+            } else if (diffDays <= 30) {
+                statusBadge = `<span class="badge bg-warning">剩餘 ${diffDays} 天</span>`;
+            }
+            
+            row.innerHTML = `
+                <td><strong>${item.name}</strong></td>
+                <td>${item.category}</td>
+                <td>${item.quantity} ${item.unit}</td>
+                <td><strong>${item.expiry_date}</strong></td>
+                <td>${item.batch_number || '-'}</td>
+                <td>${item.notes || '-'}</td>
+                <td>${statusBadge}</td>
+                <td>
+                    <button class="btn btn-sm btn-info btn-view" data-id="${item.id}">查看細項</button>
+                    <button class="btn btn-sm btn-primary btn-edit" data-id="${item.id}">編輯</button>
+                    <button class="btn btn-sm btn-danger btn-delete" data-id="${item.id}">刪除</button>
+                </td>`;
+            
+            expiringTableBody.appendChild(row);
+        });
+
+        bindTableButtonEvents();
+    }
+
     /**
      * 載入所有食品列表
      */
     function loadAllFoodList() {
-        console.log("載入所有食品列表");
-        
-        // 顯示載入中
-        showLoading('載入所有食品列表中...');
-        
-        // 發送請求
-        fetch('/api/food-list')
-            .then(response => response.json())
+        fetch('/api/foods')
+            .then(resp => resp.json())
             .then(data => {
                 if (data.success) {
-                    console.log("所有食品列表載入成功:", data.food_items);
-                    console.log("從後端獲取所有食品列表:", data.food_items);
+                    displayAllFoodList(data.food_items);
+                }
+            })
+            .catch(err => console.error('all list load error', err));
+    }
+
+    /**
+     * 專門顯示所有食品列表 - 修正版（只有 badge 變色，無底色）
+     */
+    function displayAllFoodList(foodItems) {
+        console.log("顯示所有食品列表，數量:", foodItems.length);
+        
+        if (!allTableBody) return;
+        
+        allTableBody.innerHTML = '';
+
+        if (!foodItems || foodItems.length === 0) {
+            if (allEmptyMessage) {
+                allEmptyMessage.style.display = 'table-row';
+            }
+            return;
+        } else {
+            if (allEmptyMessage) {
+                allEmptyMessage.style.display = 'none';
+            }
+        }
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        foodItems.forEach(item => {
+            const row = document.createElement('tr');
+            const expiry = new Date(item.expiry_date);
+            expiry.setHours(0, 0, 0, 0);
+            
+            const diffTime = expiry - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            let statusBadge = '';
+            
+            // 只有 badge 變色，無 rowClass
+            if (diffDays < 0) {
+                // 已過期 - 紅色
+                statusBadge = `<span class="badge bg-danger">已過期 ${Math.abs(diffDays)} 天</span>`;
+            } else if (diffDays < 30) {
+                // 0-29天 - 黃色
+                statusBadge = `<span class="badge bg-warning">剩餘 ${diffDays} 天</span>`;
+            } else {
+                // 30天以上 - 綠色
+                statusBadge = `<span class="badge bg-success">剩餘 ${diffDays} 天</span>`;
+            }
+
+            // 移除 row.className 設定，保持白色底色
+            
+            row.innerHTML = `
+                <td>${item.name}</td>
+                <td>${item.category}</td>
+                <td>${item.quantity} ${item.unit}</td>
+                <td>${item.expiry_date}</td>
+                <td>${item.batch_number || ''}</td>
+                <td>${item.notes || ''}</td>
+                <td>${statusBadge}</td>
+                <td>
+                    <button class="btn btn-sm btn-info btn-view" data-id="${item.id}">查看細項</button>
+                    <button class="btn btn-sm btn-primary btn-edit" data-id="${item.id}">編輯</button>
+                    <button class="btn btn-sm btn-danger btn-delete" data-id="${item.id}">刪除</button>
+                </td>`;
+            
+            allTableBody.appendChild(row);
+        });
+
+        bindTableButtonEvents();
+    }
+
+    /**
+     * 綁定表格按鈕事件
+     */
+    function bindTableButtonEvents() {
+        // 綁定編輯按鈕
+        document.querySelectorAll('.btn-edit').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const foodId = parseInt(this.getAttribute('data-id'));
+                editFoodItem(foodId);
+            });
+        });
+
+        // 綁定刪除按鈕
+        document.querySelectorAll('.btn-delete').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const foodId = parseInt(this.getAttribute('data-id'));
+                deleteFoodItem(foodId);
+            });
+        });
+
+        // 綁定查看細項按鈕（新增）
+        document.querySelectorAll('.btn-view').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const foodId = parseInt(this.getAttribute('data-id'));
+                showFoodItemDetails(foodId);
+            });
+        });
+    }
+
+    /**
+     * 顯示食品細項彈出視窗
+     */
+    function showFoodItemDetails(itemId) {
+        // 從現有資料中找食品資料
+        fetch('/api/foods')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP錯誤! 狀態: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                const item = data.food_items.find(food => food.id == itemId);
+                if (item) {
+                    displayFoodDetailModal(item);
+                } else {
+                    throw new Error('找不到該食品資料');
+                }
+            } else {
+                throw new Error(data.error || '獲取食品列表失敗');
+            }
+        })
+        .catch(error => {
+            console.error('獲取食品資料失敗:', error);
+            alert('無法獲取食品詳細資料：' + error.message);
+        });
+    }
+
+    /**
+     * 顯示食品詳細資訊彈出視窗
+     */
+    function displayFoodDetailModal(item) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const expiry = new Date(item.expiry_date);
+        expiry.setHours(0, 0, 0, 0);
+        const diffTime = expiry - today;
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+        const modalHtml = `
+            <div class="modal fade" id="foodDetailModal" tabindex="-1" aria-labelledby="foodDetailModalLabel" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="foodDetailModalLabel">食品詳細資訊</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row mb-2">
+                                <div class="col-4"><strong>名稱：</strong></div>
+                                <div class="col-8">${item.name}</div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-4"><strong>條碼：</strong></div>
+                                <div class="col-8">${item.barcode || '無'}</div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-4"><strong>分類：</strong></div>
+                                <div class="col-8">${item.category}</div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-4"><strong>數量：</strong></div>
+                                <div class="col-8">${item.quantity} ${item.unit}</div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-4"><strong>批號：</strong></div>
+                                <div class="col-8">${item.batch_number || '無'}</div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-4"><strong>備註：</strong></div>
+                                <div class="col-8">${item.notes || '無'}</div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-4"><strong>剩餘天數：</strong></div>
+                                <div class="col-8">
+                                    ${diffDays < 0 ? 
+                                        `<span class="badge bg-danger">已過期 ${Math.abs(diffDays)} 天</span>` : 
+                                        diffDays < 30 ? 
+                                        `<span class="badge bg-warning">剩餘 ${diffDays} 天</span>` : 
+                                        `<span class="badge bg-success">剩餘 ${diffDays} 天</span>`
+                                    }
+                                </div>
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-4"><strong>到期日：</strong></div>
+                                <div class="col-8">${item.expiry_date}</div>
+                            </div>
+                            ${item.image_path ? `
+                            <div class="row mb-2">
+                                <div class="col-4"><strong>圖片：</strong></div>
+                                <div class="col-8">
+                                    <img src="${item.image_path}" class="img-fluid rounded" alt="食品圖片" style="max-height: 200px;">
+                                </div>
+                            </div>` : ''}
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">確定</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // 移除現有的 modal（如果存在）
+        const existingModal = document.getElementById('foodDetailModal');
+        if (existingModal) {
+            existingModal.remove();
+        }
+
+        // 添加新的 modal 到 body
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+        // 顯示 modal
+        const modal = new bootstrap.Modal(document.getElementById('foodDetailModal'));
+        modal.show();
+
+        // 當 modal 關閉時移除它
+        document.getElementById('foodDetailModal').addEventListener('hidden.bs.modal', function () {
+            this.remove();
+        });
+    }
+
+    /**
+     * 編輯食品 - 修正版（解決編輯問題）
+     * @param {number} foodId - 食品ID
+     */
+    function editFoodItem(foodId) {
+        console.log("編輯食品，ID:", foodId);
+        
+        showLoading('載入食品資料中...');
+        
+        // 直接從現有資料中找食品資料（避免API路徑問題）
+        fetch('/api/foods')
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP錯誤! 狀態: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                // 從所有食品中找出對應ID的食品
+                const item = data.food_items.find(food => food.id == foodId);
+                if (item) {
+                    fillFormWithFoodData(item);
+                    hideLoading();
+                } else {
+                    throw new Error('找不到該食品資料');
+                }
+            } else {
+                throw new Error(data.error || '獲取食品列表失敗');
+            }
+        })
+        .catch(error => {
+            console.error('獲取食品資料失敗:', error);
+            alert('無法獲取食品資料：' + error.message);
+            hideLoading();
+        });
+    }
+
+    /**
+     * 將食品資料填入表單 - 修正版
+     */
+    function fillFormWithFoodData(item) {
+        console.log("填入食品資料:", item);
+        
+        // 確保所有欄位都有正確的值
+        document.getElementById('foodId').value = item.id || '';
+        document.getElementById('name').value = item.name || '';
+        document.getElementById('category').value = item.category || '其他';
+        document.getElementById('expiryDate').value = item.expiry_date || '';
+        document.getElementById('barcode').value = item.barcode || '';
+        document.getElementById('quantity').value = item.quantity || '1';
+        document.getElementById('unit').value = item.unit || '個';
+        document.getElementById('batchNumber').value = item.batch_number || '';
+        document.getElementById('notes').value = item.notes || '';
+        document.getElementById('imagePath').value = item.image_path || '';
+        
+        // 滾動到表單位置
+        const foodForm = document.getElementById('foodForm');
+        if (foodForm) {
+            foodForm.scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        console.log("食品資料已成功填入表單，ID:", item.id);
+    }
+
+    /**
+     * 刪除食品
+     * @param {number} foodId - 食品ID
+     */
+    function deleteFoodItem(foodId) {
+        console.log("刪除食品，ID:", foodId);
+        
+        if (confirm("確定要刪除此食品嗎？")) {
+            fetch(`/api/delete-food/${foodId}`, {
+                method: 'DELETE'
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP錯誤! 狀態: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    alert("食品已成功刪除");
                     
-                    // 更新表格
-                    updateFoodTable(allTableBody, data.food_items);
+                    // 重新載入列表
+                    loadExpiringFoodList();
+                    loadAllFoodList();
                     
                     // 更新儀表板
                     updateDashboard();
                 } else {
-                    console.error("所有食品列表載入失敗:", data.error);
-                    alert('載入所有食品列表失敗：' + (data.error || '未知錯誤'));
+                    alert("刪除失敗: " + data.error);
                 }
-                
-                // 隱藏載入中
-                hideLoading();
             })
             .catch(error => {
-                console.error('載入所有食品列表失敗:', error);
-                alert('載入所有食品列表失敗，請重試');
-                hideLoading();
+                console.error('刪除食品失敗:', error);
+                alert('刪除食品失敗: ' + error.message);
             });
+        }
     }
-    
+
     /**
-     * 新增：載入分類統計
+     * 儀表板更新
      */
-    function loadCategoryStats() {
-        console.log("載入分類統計");
-        
-        // 發送請求
+    function updateDashboard() {
         fetch('/api/food-stats')
-            .then(response => response.json())
+            .then(resp => resp.json())
             .then(data => {
                 if (data.success) {
-                    console.log("分類統計載入成功:", data.stats);
+                    const totalFoodCount = document.getElementById('totalFoodCount');
+                    const expiringCount = document.getElementById('expiring-count');
+                    const expiredFoodCount = document.getElementById('expiredFoodCount');
                     
-                    // 更新分類統計
-                    updateCategoryStats(data.stats);
+                    if (totalFoodCount) totalFoodCount.textContent = data.stats.total_count;
+                    if (expiringCount) expiringCount.textContent = data.stats.expiring_count;
+                    if (expiredFoodCount) expiredFoodCount.textContent = data.stats.expired_count;
                     
-                    // 更新儀表板
-                    updateDashboard(data.stats);
-                } else {
-                    console.error("分類統計載入失敗:", data.error);
+                    updateCategoryChart(data.stats.category_counts);
                 }
-            })
-            .catch(error => {
-                console.error('載入分類統計失敗:', error);
-            });
-    }
-    
-    /**
-     * 新增：更新分類統計
-     * @param {Object} stats - 統計數據
-     */
-    function updateCategoryStats(stats) {
-        console.log("更新分類統計:", stats);
-        
-        // 更新分類篩選選單
-        if (categoryFilterSelect) {
-            // 保存當前選擇的值
-            const currentValue = categoryFilterSelect.value;
-            
-            // 清空選單，保留第一個選項（全部）
-            while (categoryFilterSelect.options.length > 1) {
-                categoryFilterSelect.remove(1);
-            }
-            
-            // 添加分類選項
-            if (stats && stats.category_counts) {
-                Object.keys(stats.category_counts).sort().forEach(category => {
-                    const count = stats.category_counts[category];
-                    const option = document.createElement('option');
-                    option.value = category;
-                    option.textContent = `${category} (${count})`;
-                    categoryFilterSelect.appendChild(option);
-                });
-            }
-            
-            // 恢復選擇的值
-            if (currentValue) {
-                categoryFilterSelect.value = currentValue;
-            }
-        }
-    }
-    
-    /**
-     * 新增：按分類篩選食品列表
-     * @param {string} category - 分類名稱
-     */
-    function filterFoodListByCategory(category) {
-        console.log("按分類篩選食品列表:", category);
-        
-        // 獲取所有食品行
-        const expiringRows = expiringTableBody ? expiringTableBody.querySelectorAll('tr') : [];
-        const allRows = allTableBody ? allTableBody.querySelectorAll('tr') : [];
-        
-        // 篩選即將到期清單
-        expiringRows.forEach(row => {
-            const rowCategory = row.dataset.category;
-            if (category === 'all' || rowCategory === category) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
-        });
-        
-        // 篩選所有食品清單
-        allRows.forEach(row => {
-            const rowCategory = row.dataset.category;
-            if (category === 'all' || rowCategory === category) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
-        });
-    }
-    
-    /**
-     * 更新食品表格
-     * @param {HTMLElement} tableBody - 表格主體元素
-     * @param {Array} foodItems - 食品資料列表
-     */
-    function updateFoodTable(tableBody, foodItems) {
-        console.log("更新食品表格，數量:", foodItems.length);
-        console.log("在 updateFoodTable 中接收到的食品項目:", foodItems);
-        
-        if (!tableBody) {
-            console.error("找不到表格主體元素");
-            return;
-        }
-        
-        // 清空表格
-        tableBody.innerHTML = '';
-        
-        // 如果沒有資料，顯示空訊息
-        if (foodItems.length === 0) {
-            const emptyRow = document.createElement('tr');
-            emptyRow.innerHTML = `
-                <td colspan="8" class="text-center">沒有食品記錄</td>
-            `;
-            tableBody.appendChild(emptyRow);
-            return;
-        }
-        
-        // 添加每一行
-        foodItems.forEach(item => {
-            const row = document.createElement('tr');
-            
-            // 設置資料屬性，用於篩選
-            row.dataset.category = item.category;
-            
-            // 設置行樣式
-            if (item.status === 'expired') {
-                row.className = 'table-danger';
-            } else if (item.status === 'today') {
-                row.className = 'table-warning';
-            } else if (item.status === 'soon') {
-                row.className = 'table-info';
-            }
-            
-            // 設置行內容
-            row.innerHTML = `
-                <td>${item.name}</td>
-                <td>${item.category || '其他'}</td>
-                <td>${item.quantity} ${item.unit}</td>
-                <td>${item.expiry_date}</td>
-                <td>${item.batch_number || '-'}</td>
-                <td>${item.notes || '-'}</td>
-                <td>
-                    ${item.days_remaining < 0 ? `<span class="badge bg-danger">${item.days_remaining} 天</span>` :
-                      item.days_remaining === 0 ? `<span class="badge bg-warning">今天到期</span>` :
-                      `<span class="badge bg-${item.days_remaining <= 7 ? 'warning' : 'info'}">${item.days_remaining} 天</span>`}
-                </td>
-                <td>
-                    <button class="btn btn-sm btn-outline-primary edit-btn" data-id="${item.id}" aria-label="編輯食品">
-                        <i class="bi bi-pencil"></i>
-                    </button>
-                </td>
-            `;
-            
-            // 添加編輯按鈕事件
-            const editBtn = row.querySelector('.edit-btn');
-            if (editBtn) {
-                editBtn.addEventListener('click', function() {
-                    editFood(item.id);
-                });
-            }
-            
-            tableBody.appendChild(row);
-        });
-    }
-
-    /**
-     * 編輯食品資料
-     * @param {number} id - 食品ID
-     */
-    function editFood(id) {
-        console.log("編輯食品資料，ID:", id);
-        
-        // 顯示載入中
-        showLoading('載入食品資料中...');
-        
-        // 發送請求獲取食品資料
-        fetch('/api/food-list')
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    // 查找對應ID的食品資料
-                    const foodItem = data.food_items.find(item => item.id === id);
-                    
-                    if (foodItem) {
-                        // 填充表單
-                        document.getElementById('foodId').value = foodItem.id;
-                        document.getElementById('barcode').value = foodItem.barcode || '';
-                        document.getElementById('name').value = foodItem.name;
-                        document.getElementById('expiryDate').value = foodItem.expiry_date;
-                        document.getElementById('batchNumber').value = foodItem.batch_number || '';
-                        document.getElementById('imagePath').value = foodItem.image_path || '';
-                        document.getElementById('notes').value = foodItem.notes || '';
-                        document.getElementById('category').value = foodItem.category || '其他';
-                        document.getElementById('quantity').value = foodItem.quantity || 1;
-                        document.getElementById('unit').value = foodItem.unit || '個';
-                        
-                        // 滾動到表單
-                        foodForm.scrollIntoView({ behavior: 'smooth' });
-                    } else {
-                        console.error("找不到ID為", id, "的食品資料");
-                        alert('找不到對應的食品資料');
-                    }
-                } else {
-                    console.error("載入食品資料失敗:", data.error);
-                    alert('載入食品資料失敗：' + (data.error || '未知錯誤'));
-                }
-                
-                // 隱藏載入中
-                hideLoading();
-            })
-            .catch(error => {
-                console.error('載入食品資料失敗:', error);
-                alert('載入食品資料失敗，請重試');
             });
     }
 
     /**
-     * 刪除食品資料
-     * @param {number} id - 食品ID
-     */
-    function deleteFood(id) {
-        console.log("刪除食品資料，ID:", id);
-        
-        // 確認是否刪除
-        if (!confirm('確定要刪除此食品資料嗎？')) {
-            return;
-        }
-        
-        // 顯示載入中
-        showLoading('刪除食品資料中...');
-        
-        // 發送刪除請求
-        fetch(`/api/delete-food/${id}`, {
-            method: 'DELETE'
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                console.log("食品資料刪除成功");
-                
-                // 重新載入食品列表
-                loadExpiringFoodList();
-                loadAllFoodList();
-                
-                // 更新儀表板
-                updateDashboard();
-                
-                // 顯示成功訊息
-                alert('食品資料已成功刪除');
-            } else {
-                console.error("食品資料刪除失敗:", data.error);
-                alert('刪除食品資料失敗：' + (data.error || '未知錯誤'));
-            }
-            
-            // 隱藏載入中
-            hideLoading();
-        })
-        .catch(error => {
-            console.error('刪除食品資料失敗:', error);
-            alert('刪除食品資料失敗，請重試');
-        });
-    }
-
-    /**
-     * 更新儀表板
-     * @param {Object} stats - 統計數據（可選）
-     */
-    function updateDashboard(stats) {
-        console.log("更新儀表板");
-        
-        // 如果沒有提供統計數據，則獲取統計數據
-        if (!stats) {
-            fetch('/api/food-stats')
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        updateDashboardUI(data.stats);
-                    } else {
-                        console.error('獲取統計數據失敗:', data.error);
-                    }
-                })
-                .catch(error => {
-                    console.error('獲取統計數據失敗:', error);
-                });
-        } else {
-            updateDashboardUI(stats);
-        }
-    }
-
-    /**
-     * 更新儀表板UI
-     * @param {Object} stats - 統計數據
-     */
-    function updateDashboardUI(stats) {
-        console.log("更新儀表板UI:", stats);
-        
-        // 更新總食品數量
-        const totalFoodCount = document.getElementById('totalFoodCount');
-        if (totalFoodCount) {
-            totalFoodCount.textContent = stats.total_count;
-        }
-        
-        // 更新即將到期數量
-        const expiringFoodCount = document.getElementById('expiring-count');
-        if (expiringFoodCount) {
-            expiringFoodCount.textContent = stats.expiring_count;
-        }
-        
-        // 更新已過期數量
-        const expiredFoodCount = document.getElementById('expiredFoodCount');
-        if (expiredFoodCount) {
-            expiredFoodCount.textContent = stats.expired_count;
-        }
-        
-        // 更新分類統計圖表
-        updateCategoryChart(stats.category_counts);
-    }
-
-    /**
-     * 新增：更新分類統計圖表
-     * @param {Object} categoryCounts - 分類統計數據
+     * 更新分類圓餅圖（固定顏色 + 防變形）
      */
     function updateCategoryChart(categoryCounts) {
-        console.log("更新分類統計圖表:", categoryCounts);
+        const chartElement = document.getElementById('categoryChart');
+        if (!chartElement) return;
         
-        // 檢查是否有圖表容器
-        const chartContainer = document.getElementById('categoryChart');
-        if (!chartContainer) {
-            return;
-        }
-        
-        // 準備圖表數據
-        const categories = Object.keys(categoryCounts);
-        const counts = categories.map(cat => categoryCounts[cat]);
-        
-        // 使用Chart.js繪製圖表
-        if (window.categoryChartInstance) {
-            window.categoryChartInstance.destroy();
-        }
-        
-        const ctx = chartContainer.getContext('2d');
-        window.categoryChartInstance = new Chart(ctx, {
-            type: 'doughnut',
+        const ctx = chartElement.getContext('2d');
+        const labels = Object.keys(categoryCounts);
+        const values = Object.values(categoryCounts);
+
+        if (categoryChart) categoryChart.destroy();
+
+        categoryChart = new Chart(ctx, {
+            type: 'pie',
             data: {
-                labels: categories,
+                labels: labels,
                 datasets: [{
-                    data: counts,
+                    data: values,
                     backgroundColor: [
-                        '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF',
-                        '#FF9F40', '#8AC249', '#EA526F', '#23B5D3', '#279AF1',
-                        '#7E77F9', '#F49D37', '#2E294E', '#1B998B', '#C5D86D'
+                        "#FF6384","#36A2EB","#FFCE56",
+                        "#4BC0C0","#9966FF","#FF9F40",
+                        "#C9CBCF","#5367FF","#28A745","#D28850"
                     ]
                 }]
             },
@@ -1250,44 +1314,66 @@ document.addEventListener('DOMContentLoaded', function() {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: {
-                        position: 'right',
-                    },
-                    title: {
-                        display: true,
-                        text: '食品分類統計'
-                    }
+                    legend: { position: "top" },
+                    title: { display: true, text: "食品分類分佈" }
                 }
             }
         });
     }
-    
+
     /**
-     * 顯示載入中
-     * @param {string} message - 載入訊息
+     * 顯示分類選單
      */
-    function showLoading(message) {
-        console.log("顯示載入中:", message);
-        
-        if (loadingOverlay && loadingMessage) {
-            loadingMessage.textContent = message || '載入中...';
-            loadingOverlay.style.display = 'flex';
-        }
+    function loadCategoryStats() {
+        fetch('/api/food-stats')
+            .then(resp => resp.json())
+            .then(data => {
+                if (data.success && categoryFilterSelect) {
+                    const categories = Object.keys(data.stats.category_counts);
+                    categoryFilterSelect.innerHTML = '<option value="all">所有類別</option>';
+                    categories.forEach(c => {
+                        const op = document.createElement('option');
+                        op.value = c;
+                        op.textContent = c;
+                        categoryFilterSelect.appendChild(op);
+                    });
+                }
+            });
     }
-    
+
     /**
-     * 隱藏載入中
+     * 根據分類篩選食品列表
+     * @param {string} category - 要篩選的分類
      */
-    function hideLoading() {
-        console.log("隱藏載入中");
+    function filterFoodListByCategory(category) {
+        if (!allTableBody) return;
         
-        if (loadingOverlay) {
-            loadingOverlay.style.display = 'none';
-        }
+        const rows = allTableBody.querySelectorAll('tr');
+        rows.forEach(row => {
+            // 檢查是否為資料行
+            if (row.querySelector('td')) {
+                const rowCategory = row.cells[1].textContent; // 分類在第二個儲存格
+                if (category === 'all' || rowCategory === category) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            }
+        });
+    }
+
+    /**
+     * 載入中樣式
+     */
+    function showLoading(msg) {
+        if (loadingMessage) loadingMessage.textContent = msg;
+        if (loadingOverlay) loadingOverlay.style.display = 'flex';
+    }
+
+    function hideLoading() {
+        if (loadingOverlay) loadingOverlay.style.display = 'none';
     }
 });
 
-
-
-
-
+// 將需要的函數暴露到全域
+window.fillSingleField = fillSingleField;

@@ -1,4 +1,5 @@
 import os
+import random
 from flask import current_app
 from src.models.recognition.gemini_recognition import GeminiFoodRecognition
 
@@ -15,12 +16,14 @@ class FoodRecognitionSystem:
             # 如果不在應用上下文中，嘗試從環境變數讀取
             gemini_api_key = os.environ.get("GEMINI_API_KEY")
         
+        # 如果沒有API Key，使用模擬模式
         if not gemini_api_key or gemini_api_key == "YOUR_GEMINI_API_KEY":
-            print("警告：未設定有效的 GEMINI_API_KEY。請確保在運行時設定正確的API金鑰。")
-            # 這裡為了讓程式能跑，暫時給一個空字串，實際運行會報錯
-            gemini_api_key = "YOUR_GEMINI_API_KEY"
-
-        self.gemini_recognizer = GeminiFoodRecognition(api_key=gemini_api_key)
+            print("⚠️  警告：未設定 GEMINI_API_KEY，系統將使用模擬模式運行")
+            self.gemini_recognizer = None
+            self.use_mock_mode = True
+        else:
+            self.gemini_recognizer = GeminiFoodRecognition(api_key=gemini_api_key)
+            self.use_mock_mode = False
     
     def process_images_batch(self, image_paths):
         """批量處理多張圖片，保持原始順序"""
@@ -35,6 +38,52 @@ class FoodRecognitionSystem:
     def process_image(self, image_path):
         """處理單張圖片，使用Gemini API進行辨識"""
         print(f"處理圖片: {image_path}")
+        
+        # 模擬模式的辨識結果
+        if self.use_mock_mode:
+            mock_foods = [
+                {
+                    'food_name': '可口可樂 330ml',
+                    'food_category': '飲料',
+                    'expiry_date': '2025-12-15',
+                    'barcode': '6901234567890'
+                },
+                {
+                    'food_name': '上好佐幫 100g',
+                    'food_category': '佐食',
+                    'expiry_date': '2025-11-30',
+                    'barcode': '6901234567891'
+                },
+                {
+                    'food_name': '伊利丹牛奶 500ml',
+                    'food_category': '飲料',
+                    'expiry_date': '2026-01-20',
+                    'barcode': '6901234567892'
+                },
+                {
+                    'food_name': '沙其馬巴巴 200g',
+                    'food_category': '佐食',
+                    'expiry_date': '2025-12-01',
+                    'barcode': '6901234567893'
+                },
+                {
+                    'food_name': '紅牛牛奶 200ml',
+                    'food_category': '乳製品',
+                    'expiry_date': '2025-12-10',
+                    'barcode': '6901234567894'
+                }
+            ]
+            
+            result = random.choice(mock_foods)
+            return {
+                'success': True,
+                'food_name': result['food_name'],
+                'food_category': result['food_category'],
+                'expiry_date': result['expiry_date'],
+                'barcode': result['barcode'],
+                'image_path': image_path,
+                'ai_confidence': 0.85
+            }
         
         try:
             gemini_result = self.gemini_recognizer.recognize_food_item(image_path)
@@ -73,5 +122,3 @@ class FoodRecognitionSystem:
                 'error': f'辨識失敗：系統錯誤，請稍後再試 ({str(e)})',
                 'image_path': image_path
             }
-
-

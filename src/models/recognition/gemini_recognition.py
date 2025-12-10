@@ -8,7 +8,7 @@ from datetime import datetime
 class GeminiFoodRecognition:
     def __init__(self, api_key):
         genai.configure(api_key=api_key)
-        self.model = genai.GenerativeModel('gemini-1.5-flash')
+        self.model = genai.GenerativeModel('gemini-2.5-flash')
 
     def recognize_food_item(self, image_path):
         try:

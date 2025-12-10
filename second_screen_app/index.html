@@ -1,155 +1,91 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>食品效期監控 - 第二螢幕</title>
-    <link rel="stylesheet" href="style.css">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>食品效期監控</title>
+<style>
+/* 基本樣式 */
+body { font-family: Arial, sans-serif; margin: 20px; background: #f0f2f5; }
+.container { max-width: 1000px; margin: auto; }
+.food-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.food-table th, .food-table td { border: 1px solid #ccc; padding: 8px; text-align: center; word-wrap: break-word; }
+.food-table th { background: #e9ecef; }
+.btn-delete { background: #dc3545; color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+.btn-delete:hover { background: #bb2d3b; }
+@media (max-width: 768px) {
+  .food-table th, .food-table td { font-size: 12px; padding: 4px; }
+}
+</style>
 </head>
 <body>
-    <div class="container">
-        <!-- 標題區域 -->
-        <header class="header">
-            <h1><i class="fas fa-apple-alt"></i> 食品效期監控系統</h1>
-            <div class="connection-status" id="connectionStatus">
-                <i class="fas fa-wifi"></i> 連接中...
-            </div>
-        </header>
+<div class="container">
+<h2>食品清單</h2>
+<table class="food-table">
+<thead>
+<tr>
+<th>品名</th>
+<th>分類</th>
+<th>數量</th>
+<th>到期日</th>
+<th>批號</th>
+<th>備註</th>
+<th>剩餘天數</th>
+<th>操作</th>
+</tr>
+</thead>
+<tbody id="foodTableBody">
+<tr><td colspan="8">載入中...</td></tr>
+</tbody>
+</table>
+</div>
 
-        <!-- 儀表板統計區域 -->
-        <section class="dashboard">
-            <div class="stat-card total">
-                <div class="stat-icon">
-                    <i class="fas fa-box"></i>
-                </div>
-                <div class="stat-content">
-                    <h3 id="totalCount">-</h3>
-                    <p>總食品數量</p>
-                </div>
-            </div>
-            
-            <div class="stat-card expiring">
-                <div class="stat-icon">
-                    <i class="fas fa-clock"></i>
-                </div>
-                <div class="stat-content">
-                    <h3 id="expiringCount">-</h3>
-                    <p>即將到期</p>
-                </div>
-            </div>
-            
-            <div class="stat-card expired">
-                <div class="stat-icon">
-                    <i class="fas fa-exclamation-triangle"></i>
-                </div>
-                <div class="stat-content">
-                    <h3 id="expiredCount">-</h3>
-                    <p>已過期</p>
-                </div>
-            </div>
-        </section>
+<script>
+// 範例資料
+let foods = [
+  {name:"蘋果", category:"水果", quantity:10, expiry:"2025-11-15", batch:"A01", note:"新鮮", remainingDays:9},
+  {name:"牛奶", category:"乳製品", quantity:5, expiry:"2025-11-08", batch:"B02", note:"冷藏", remainingDays:2},
+  {name:"餅乾", category:"零食", quantity:20, expiry:"2026-01-01", batch:"C03", note:"乾燥", remainingDays:57},
+];
 
-        <!-- 導航標籤 -->
-        <nav class="tabs">
-            <button class="tab-button active" data-tab="expiring">
-                <i class="fas fa-clock"></i> 即將到期
-            </button>
-            <button class="tab-button" data-tab="expired">
-                <i class="fas fa-times-circle"></i> 已過期
-            </button>
-            <button class="tab-button" data-tab="all">
-                <i class="fas fa-list"></i> 全部食品
-            </button>
-        </nav>
+const tbody = document.getElementById('foodTableBody');
 
-        <!-- 食品列表區域 -->
-        <section class="food-list-container">
-            <!-- 即將到期食品 -->
-            <div class="tab-content active" id="expiring">
-                <div class="section-header">
-                    <h2><i class="fas fa-clock"></i> 即將到期食品</h2>
-                    <span class="refresh-time" id="refreshTime">-</span>
-                </div>
-                <div class="food-list" id="expiringList">
-                    <div class="loading">
-                        <i class="fas fa-spinner fa-spin"></i> 載入中...
-                    </div>
-                </div>
-            </div>
+// 清空初始列
+tbody.innerHTML = '';
 
-            <!-- 已過期食品 -->
-            <div class="tab-content" id="expired">
-                <div class="section-header">
-                    <h2><i class="fas fa-times-circle"></i> 已過期食品</h2>
-                    <span class="refresh-time" id="refreshTimeExpired">-</span>
-                </div>
-                <div class="food-list" id="expiredList">
-                    <div class="loading">
-                        <i class="fas fa-spinner fa-spin"></i> 載入中...
-                    </div>
-                </div>
-            </div>
+// 動態生成列
+function renderTable() {
+  tbody.innerHTML = '';
+  foods.forEach((food, index) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${food.name}</td>
+      <td>${food.category}</td>
+      <td>${food.quantity}</td>
+      <td>${food.expiry}</td>
+      <td>${food.batch}</td>
+      <td>${food.note}</td>
+      <td>${food.remainingDays}</td>
+      <td><button class="btn-delete" data-index="${index}">刪除</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
 
-            <!-- 全部食品 -->
-            <div class="tab-content" id="all">
-                <div class="section-header">
-                    <h2><i class="fas fa-list"></i> 全部食品</h2>
-                    <span class="refresh-time" id="refreshTimeAll">-</span>
-                </div>
-                <div class="food-list" id="allList">
-                    <div class="loading">
-                        <i class="fas fa-spinner fa-spin"></i> 載入中...
-                    </div>
-                </div>
-            </div>
-        </section>
+  // 綁定刪除事件
+  document.querySelectorAll('.btn-delete').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const idx = this.getAttribute('data-index');
+      foods.splice(idx,1);
+      renderTable();
+    });
+  });
+}
 
-        <!-- 設定區域 -->
-        <section class="settings">
-            <div class="settings-header">
-                <h3><i class="fas fa-cog"></i> 連接設定</h3>
-                <button class="toggle-settings" id="toggleSettings">
-                    <i class="fas fa-chevron-down"></i>
-                </button>
-            </div>
-            <div class="settings-content" id="settingsContent">
-                <div class="setting-item">
-                    <label for="apiBaseUrl">主系統 API 地址：</label>
-                    <input type="text" id="apiBaseUrl" value="http://192.168.4.1:5001" placeholder="http://主系統IP:5001">
-                </div>
-                <div class="setting-item">
-                    <label for="refreshInterval">自動刷新間隔（秒）：</label>
-                    <input type="number" id="refreshInterval" value="30" min="10" max="300">
-                </div>
-                <div class="setting-actions">
-                    <button class="btn-primary" id="saveSettings">
-                        <i class="fas fa-save"></i> 儲存設定
-                    </button>
-                    <button class="btn-secondary" id="testConnection">
-                        <i class="fas fa-plug"></i> 測試連接
-                    </button>
-                </div>
-            </div>
-        </section>
-    </div>
-
-    <!-- 食品詳情模態框 -->
-    <div class="modal" id="foodModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3 id="modalTitle">食品詳情</h3>
-                <button class="modal-close" id="modalClose">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-            <div class="modal-body" id="modalBody">
-                <!-- 動態內容 -->
-            </div>
-        </div>
-    </div>
-
-    <script src="script.js"></script>
+// 初始渲染
+renderTable();
+</script>
 </body>
 </html>
+
+
 

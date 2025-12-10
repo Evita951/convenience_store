@@ -246,7 +246,49 @@ def delete_food(food_id):
         db.session.rollback()
         return jsonify({'error': f'刪除食品資料時發生錯誤: {str(e)}'}), 500
 
-@upload_bp.route('/api/food-list', methods=['GET'])
+@upload_bp.route("/api/foods/delete", methods=["POST"])
+def delete_multiple_foods():
+    """
+    批量刪除食品資料API
+    接收食品ID列表，刪除對應的資料庫記錄
+    """
+    data = request.json
+    if not data or "ids" not in data or not isinstance(data["ids"], list):
+        return jsonify({"error": "請提供有效的食品ID列表"}), 400
+
+    food_ids_to_delete = data["ids"]
+    deleted_count = 0
+    errors = []
+
+    try:
+        for food_id in food_ids_to_delete:
+            # 確保 ID 是整數
+            try:
+                food_id = int(food_id)
+            except ValueError:
+                errors.append(f"無效的食品ID: {food_id}")
+                continue
+
+            food_item = FoodItem.query.get(food_id)
+            if food_item:
+                db.session.delete(food_item)
+                deleted_count += 1
+            else:
+                errors.append(f"找不到ID為{food_id}的食品記錄")
+        
+        db.session.commit()
+        
+        if errors:
+            # 即使有錯誤，也返回 200，並在訊息中說明
+            return jsonify({"success": False, "message": f"部分食品刪除失敗: {', '.join(errors)}", "deleted_count": deleted_count}), 200
+        else:
+            return jsonify({"success": True, "message": f"成功刪除{deleted_count}個食品項目"}), 200
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"success": False, "error": f"批量刪除食品資料時發生錯誤: {str(e)}"}), 500
+
+@upload_bp.route("/api/foods", methods=["GET"])
 def get_food_list():
     """
     獲取食品列表API
@@ -304,17 +346,17 @@ def get_food_stats():
     try:
         from datetime import timedelta
         
-        # 計算當前日期和3天後的日期
+        # 計算當前日期和30天後的日期
         today = datetime.now().date()
-        three_days_later = today + timedelta(days=3)
+        thirty_days_later = today + timedelta(days=30)
         
         # 查詢總食品數量
         total_count = FoodItem.query.count()
         
-        # 查詢即將到期數量（3天內到期且未過期，含今天）
+        # 查詢即將到期數量（30天內到期且未過期，含今天）
         expiring_count = FoodItem.query.filter(
             FoodItem.expiry_date >= today,
-            FoodItem.expiry_date <= three_days_later
+            FoodItem.expiry_date <= thirty_days_later
         ).count()
         
         # 查詢已過期數量

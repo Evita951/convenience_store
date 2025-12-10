@@ -4,14 +4,25 @@
 
 import sys
 import os
+
+# 將專案根目錄添加到 sys.path
+# 這使得無論從哪裡執行，都可以正確解析 'src' 模組
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
+
 import logging
 from datetime import datetime
-from flask import Flask, render_template, send_from_directory, make_response, Response
-from flask_sqlalchemy import SQLAlchemy
-from flask_cors import CORS
+from flask import Flask, render_template, send_from_directory, make_response, Response, send_file  
+from flask_sqlalchemy import SQLAlchemy  
+from flask_cors import CORS  
 from src.models.food_item import db
 from src.routes.upload import upload_bp
 from src.routes.bluetooth_api import bluetooth_api
+from src.routes.inventory_unified_api import inventory_unified_bp
+from src.routes.inventory_pages import inventory_pages_bp
+from src.routes.expiry_api import expiry_api_bp
+from src.routes.reports_api import reports_api_bp, inventory_reports_bp
 
 # 設定日誌
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(name)s - %(funcName)s - %(lineno)d - %(message)s')
@@ -48,8 +59,21 @@ with app.app_context():
     logger.info(f"資料庫檔案路徑: {database_path}") # 印出實際使用的資料庫路徑
 
 # 註冊藍圖
+
+@app.teardown_appcontext
+def shutdown_session(exception=None):
+    """確保在請求結束時移除資料庫會話，避免資源鎖定"""
+    db.session.remove()
+
 app.register_blueprint(upload_bp)
 app.register_blueprint(bluetooth_api)
+app.register_blueprint(inventory_unified_bp)
+app.register_blueprint(inventory_pages_bp)
+app.register_blueprint(expiry_api_bp)
+app.register_blueprint(reports_api_bp)
+app.register_blueprint(inventory_reports_bp)  # 兼容舊的報表前端路由
+
+
 
 # 主頁路由
 @app.route('/')
@@ -60,6 +84,21 @@ def index():
     response = make_response(html)
     response.headers['Content-Type'] = 'text/html; charset=utf-8' # 明確設定 charset
     return response
+
+# 下載 ZIP 檔案路由
+@app.route('/download-source')
+def download_source():
+    """下載完整的專案源代碼 ZIP 檔案"""
+    zip_path = os.path.join(project_root, 'convenience_store_system.zip')
+    if os.path.exists(zip_path):
+        return send_file(
+            zip_path,
+            as_attachment=True,
+            download_name='convenience_store_system.zip',
+            mimetype='application/zip'
+        )
+    else:
+        return {'error': 'ZIP 檔案不存在'}, 404
 
 # 靜態文件路由
 @app.route('/static/<path:path>')
@@ -78,4 +117,4 @@ if __name__ == '__main__':
     os.makedirs(os.path.join(app.static_folder, 'uploads'), exist_ok=True)
     
     # 啟動應用
-    app.run(host='0.0.0.0', port=5001, debug=True)
+    app.run(host='0.0.0.0', port=5005, debug=True)
