@@ -24,6 +24,7 @@ MANIFEST
 # Virtual Environment
 .env
 .venv
+.venv_ai
 env/
 venv/
 ENV/
@@ -46,6 +47,9 @@ instance/food_expiry.db
 # Uploads
 src/static/uploads/*
 !src/static/uploads/.gitkeep
+
+# Local artifacts
+convenience_store_system/
 
 # Logs
 *.log
